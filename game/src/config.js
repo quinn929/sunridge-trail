@@ -1,0 +1,141 @@
+export const WORLD_HALF = 1400;
+export const WORLD_SIZE = WORLD_HALF * 2;
+export const WATER_LEVEL = 0;
+
+export const COLORS = {
+  skyTop: 0x26416b,
+  skyMid: 0x7c86a8,
+  skyHorizon: 0xf4a668,
+  sunGlow: 0xffe4b3,
+  fog: 0xdca57c,
+  sunLight: 0xffd79e,
+  hemiSky: 0x9bbce8,
+  hemiGround: 0x6b4b38,
+  waterRiver: 0x268596,
+  waterSea: 0x1b637d,
+  sand: 0xd9be8c,
+  road: 0xb78b5e,
+  grass: 0x6a8446,
+  scrub: 0x8b8e4f,
+  terracotta: 0xb66041,
+  limestone: 0xe6dac5,
+  granite: 0x6c6864,
+  copper: 0x4ca38a,
+  beaconGold: 0xffcf67,
+  routeTeal: 0x4ee8d8,
+};
+
+export const LANDMARKS = [
+  {
+    id: 'outpost',
+    name: 'Ranger Outpost',
+    short: 'OUTPOST',
+    x: -360,
+    z: 300,
+    radius: 36,
+    hasBeacon: false,
+    kind: 'Base Camp & Supply Depot',
+    desc: 'Timber lodge overlooking the canyon trailhead, home to your Solar Rover.',
+  },
+  {
+    id: 'aqueduct',
+    name: 'Sunspire Aqueduct',
+    short: 'AQUEDUCT',
+    x: 40,
+    z: 20,
+    radius: 42,
+    hasBeacon: true,
+    kind: 'Stone Arch Bridge & Beacon',
+    desc: 'Five-arch sandstone bridge spanning the turquoise canyon river.',
+  },
+  {
+    id: 'windmill',
+    name: 'Windmill Plateau',
+    short: 'WINDMILLS',
+    x: 340,
+    z: -260,
+    radius: 42,
+    hasBeacon: true,
+    kind: 'Terraced Ridge & Beacon',
+    desc: 'Sun-warmed ridge crowned by three turning canvas-sail windmills.',
+  },
+  {
+    id: 'lighthouse',
+    name: 'Harbor Lighthouse',
+    short: 'LIGHTHOUSE',
+    x: 680,
+    z: 500,
+    radius: 42,
+    hasBeacon: true,
+    kind: 'Coastal Cliff & Beacon',
+    desc: 'Crimson-and-white tower guiding ships into Sunridge Bay.',
+  },
+  {
+    id: 'observatory',
+    name: 'Observatory Dome',
+    short: 'OBSERVATORY',
+    x: -160,
+    z: -740,
+    radius: 44,
+    hasBeacon: true,
+    kind: 'Alpine Summit & Beacon',
+    desc: 'Verdigris-copper dome perched on the highest northern crest.',
+  },
+  {
+    id: 'monolith',
+    name: 'Sunken Monolith Arch',
+    short: 'MONOLITH',
+    x: -640,
+    z: 700,
+    radius: 40,
+    hasBeacon: true,
+    kind: 'Ancient Headland & Beacon',
+    desc: 'Carved basalt arch glowing with coastal solstice runes.',
+  },
+];
+
+export const ROAD_SEGMENTS = [
+  ['outpost', 'trail_fork', [[-360, 300], [-230, 210], [-115, 110]]],
+  ['trail_fork', 'aqueduct', [[-115, 110], [-50, 50], [40, 20]]],
+  ['aqueduct', 'crossroads', [[40, 20], [130, -10], [210, -50]]],
+  ['crossroads', 'windmill', [[210, -50], [275, -145], [340, -260]]],
+  ['crossroads', 'lighthouse', [[210, -50], [380, 120], [520, 300], [680, 500]]],
+  ['windmill', 'observatory', [[340, -260], [210, -470], [40, -610], [-160, -740]]],
+  ['outpost', 'monolith', [[-360, 300], [-470, 440], [-560, 580], [-640, 700]]],
+  ['observatory', 'outpost_ridge', [[-160, -740], [-360, -420], [-450, -40], [-360, 300]]],
+];
+
+export const RELIC_COORDS = [
+  [-210, 180],
+  [185, -35],
+  [260, -390],
+  [540, 240],
+  [-480, 500],
+  [-320, -290],
+  [80, -480],
+  [440, 480],
+];
+
+export const PLAYER_PHYSICS = {
+  walkSpeed: 12,
+  sprintSpeed: 21,
+  jumpSpeed: 11.5,
+  gravity: 28,
+  maxStamina: 100,
+  staminaDrain: 24,
+  staminaRegen: 18,
+};
+
+export const ROVER_PHYSICS = {
+  maxSpeed: 36,
+  boostSpeed: 49,
+  reverseSpeed: 14,
+  accel: 30,
+  brake: 42,
+  drag: 7.5,
+  steerRate: 2.35,
+  wheelRadius: 0.56,
+  maxBoost: 100,
+  boostDrain: 28,
+  boostRegen: 14,
+};

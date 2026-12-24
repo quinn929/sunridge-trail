@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SUNRIDGE TRAIL: The Beacon Valley</title>
+<link rel="icon" href="data:,">
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.min.js"
+  }
+}
+</script>
+<style>
+  :root {
+    --ink: #f7f1e3;
+    --ink-dim: #cbbba0;
+    --panel: rgba(20, 24, 30, 0.78);
+    --panel-border: rgba(244, 198, 114, 0.34);
+    --gold: #f4c672;
+    --teal: #49d1c5;
+    --coral: #ee7b54;
+  }
+  * { box-sizing: border-box; user-select: none; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: #1b222c; color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+  }
+  /* Top compass bar */
+  #compass-wrap {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    width: 460px; max-width: calc(100vw - 40px); padding: 6px 14px 8px;
+    text-align: center;
+  }
+  #compass-canvas { width: 100%; height: 34px; display: block; }
+  #compass-sub {
+    font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--gold); font-weight: 700; margin-top: 2px;
+  }
+  /* Left objective card */
+  #quest-card {
+    position: absolute; top: 16px; left: 18px; width: 274px; padding: 12px 14px;
+  }
+  .quest-kicker {
+    font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--gold); font-weight: 800; margin-bottom: 4px;
+  }
+  #quest-title { font-size: 15px; font-weight: 800; line-height: 1.25; margin-bottom: 4px; }
+  #quest-desc { font-size: 12px; color: var(--ink-dim); line-height: 1.35; margin-bottom: 8px; }
+  .quest-stats {
+    display: flex; gap: 10px; flex-wrap: wrap;
+    font-size: 11px; font-weight: 700; color: var(--ink);
+    border-top: 1px solid rgba(255,255,255,0.1); padding-top: 7px;
+  }
+  .stat-pill { background: rgba(255,255,255,0.08); padding: 3px 7px; border-radius: 5px; }
+  .stat-pill b { color: var(--gold); }
+  /* Bottom-left traversal status */
+  #mode-card {
+    position: absolute; bottom: 18px; left: 18px; min-width: 224px; padding: 10px 14px;
+  }
+  #mode-header {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+    margin-bottom: 6px;
+  }
+  #mode-label { font-size: 12px; font-weight: 800; letter-spacing: 0.1em; color: var(--teal); text-transform: uppercase; }
+  #speed-val { font-size: 20px; font-weight: 800; letter-spacing: 0.03em; color: var(--ink); }
+  #speed-unit { font-size: 11px; color: var(--ink-dim); margin-left: 3px; }
+  .bar-track {
+    height: 6px; background: rgba(255,255,255,0.12); border-radius: 4px; overflow: hidden;
+  }
+  #bar-fill { height: 100%; width: 100%; background: linear-gradient(90deg, var(--teal), var(--gold)); transition: width 0.08s linear; }
+  #controls-hint { font-size: 11px; color: var(--ink-dim); margin-top: 7px; line-height: 1.35; }
+  /* Bottom-right minimap */
+  #minimap-wrap {
+    position: absolute; bottom: 16px; right: 18px; padding: 8px; width: 220px;
+  }
+  #minimap-canvas { width: 204px; height: 204px; display: block; border-radius: 6px; border: 1px solid rgba(244,198,114,0.28); }
+  #minimap-footer {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 10px; font-weight: 700; letter-spacing: 0.08em; color: var(--ink-dim);
+    margin-top: 5px; text-transform: uppercase;
+  }
+  /* Center prompt & discovery banner */
+  #interact-prompt {
+    position: absolute; left: 50%; bottom: 112px; transform: translateX(-50%);
+    padding: 8px 16px; font-size: 13px; font-weight: 800; letter-spacing: 0.06em;
+    color: #161a20; background: rgba(244, 198, 114, 0.96); border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.4); display: none;
+  }
+  #banner {
+    position: absolute; left: 50%; top: 96px; transform: translateX(-50%);
+    padding: 12px 26px; text-align: center; display: none;
+    border-color: rgba(244,198,114,0.7); background: rgba(18, 22, 28, 0.88);
+  }
+  #banner-kicker { font-size: 11px; letter-spacing: 0.2em; color: var(--gold); font-weight: 800; text-transform: uppercase; }
+  #banner-title { font-size: 22px; font-weight: 900; letter-spacing: 0.05em; margin-top: 3px; }
+  #banner-sub { font-size: 12px; color: var(--ink-dim); margin-top: 3px; }
+  /* Full map & journal overlay */
+  #map-overlay {
+    position: fixed; inset: 0; background: rgba(12, 16, 22, 0.72);
+    backdrop-filter: blur(5px); display: none; align-items: center; justify-content: center;
+    padding: 24px; pointer-events: auto;
+  }
+  #map-modal {
+    display: grid; grid-template-columns: 520px 330px; gap: 18px;
+    padding: 18px; max-width: 96vw; max-height: 92vh;
+  }
+  #worldmap-canvas { width: 520px; height: 520px; border-radius: 8px; border: 1px solid var(--panel-border); cursor: crosshair; display: block; }
+  #journal-pane { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; max-height: 520px; }
+  .journal-h { font-size: 18px; font-weight: 900; letter-spacing: 0.05em; color: var(--gold); margin: 0; }
+  .journal-sub { font-size: 12px; color: var(--ink-dim); margin: 0; }
+  .landmark-row {
+    padding: 8px 10px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.12);
+    background: rgba(255,255,255,0.04); cursor: pointer; pointer-events: auto;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  .landmark-row.active { border-color: var(--gold); background: rgba(244,198,114,0.14); }
+  .landmark-name { font-size: 13px; font-weight: 700; }
+  .landmark-meta { font-size: 11px; color: var(--ink-dim); }
+  .tag { font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 4px; text-transform: uppercase; }
+  .tag-lit { background: rgba(244,198,114,0.22); color: var(--gold); }
+  .tag-open { background: rgba(73,209,197,0.18); color: var(--teal); }
+  /* Title / Pause overlay */
+  #title-overlay {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: flex-start;
+    padding: 48px; background: linear-gradient(90deg, rgba(16,19,24,0.82) 0%, rgba(16,19,24,0.34) 55%, rgba(16,19,24,0) 100%);
+    pointer-events: auto;
+  }
+  #title-box { max-width: 440px; }
+  #title-kicker { font-size: 12px; font-weight: 800; letter-spacing: 0.22em; color: var(--gold); text-transform: uppercase; margin-bottom: 8px; }
+  #title-main { font-size: 46px; font-weight: 900; line-height: 1.02; letter-spacing: 0.02em; margin: 0 0 10px; }
+  #title-sub { font-size: 15px; color: var(--ink-dim); line-height: 1.5; margin: 0 0 22px; }
+  .btn-primary {
+    pointer-events: auto; cursor: pointer; border: none; border-radius: 8px;
+    padding: 13px 26px; font-size: 14px; font-weight: 900; letter-spacing: 0.1em; text-transform: uppercase;
+    background: linear-gradient(135deg, #f4c672, #ee8c54); color: #161a20;
+    box-shadow: 0 8px 24px rgba(238, 140, 84, 0.35);
+  }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="SUNRIDGE TRAIL: The Beacon Valley 3D open world game"></canvas>
+<div id="hud">
+  <div id="compass-wrap" class="panel">
+    <canvas id="compass-canvas" width="440" height="34"></canvas>
+    <div id="compass-sub">WINDMILL BEACON · 410M NE</div>
+  </div>
+  <div id="quest-card" class="panel">
+    <div class="quest-kicker">FIELD OBJECTIVE</div>
+    <div id="quest-title">Relight Windmill Beacon</div>
+    <div id="quest-desc">Cross Sunspire Aqueduct and climb Windmill Plateau.</div>
+    <div class="quest-stats">
+      <span class="stat-pill">BEACONS <b id="stat-beacons">0/5</b></span>
+      <span class="stat-pill">LANDMARKS <b id="stat-landmarks">1/6</b></span>
+      <span class="stat-pill">RELICS <b id="stat-relics">0/8</b></span>
+    </div>
+  </div>
+  <div id="mode-card" class="panel">
+    <div id="mode-header">
+      <span id="mode-label">ON FOOT</span>
+      <span><span id="speed-val">0</span><span id="speed-unit">KM/H</span></span>
+    </div>
+    <div class="bar-track"><div id="bar-fill"></div></div>
+    <div id="controls-hint">WASD Move · Shift Sprint · E Rover · M Map · F Beacon</div>
+  </div>
+  <div id="minimap-wrap" class="panel">
+    <canvas id="minimap-canvas" width="220" height="220"></canvas>
+    <div id="minimap-footer">
+      <span>BEACON VALLEY</span>
+      <span id="minimap-coord">[M] WORLD MAP</span>
+    </div>
+  </div>
+  <div id="interact-prompt"></div>
+  <div id="banner" class="panel">
+    <div id="banner-kicker">BEACON LIT</div>
+    <div id="banner-title">WINDMILL PLATEAU</div>
+    <div id="banner-sub">3 / 5 Ancient Beacons Restored</div>
+  </div>
+</div>
+
+<div id="map-overlay">
+  <div id="map-modal" class="panel">
+    <canvas id="worldmap-canvas" width="520" height="520"></canvas>
+    <div id="journal-pane">
+      <h2 class="journal-h">BEACON VALLEY MAP</h2>
+      <p class="journal-sub">Click any landmark on the map or list to set active trail route. Press [M] to close.</p>
+      <div id="journal-list"></div>
+      <div id="journal-summary" class="quest-stats"></div>
+    </div>
+  </div>
+</div>
+
+<div id="title-overlay">
+  <div id="title-box">
+    <div id="title-kicker">OPEN WORLD EXPEDITION</div>
+    <h1 id="title-main">SUNRIDGE<br>TRAIL</h1>
+    <p id="title-sub">Roam a golden Mediterranean canyon valley on foot or in your open-top Solar Rover. Chart six landmarks, follow valley trails, and relight the five ancient beacons.</p>
+    <button id="start-btn" class="btn-primary">Begin Expedition</button>
+  </div>
+</div>
+
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
