@@ -97,7 +97,7 @@ function initGame() {
   rim.position.set(420, 220, 560);
   scene.add(rim);
 
-  buildTerrain(scene);
+  const terrainApi = buildTerrain(scene);
   const landmarksApi = buildLandmarks(scene);
   const propsApi = buildWorldProps(scene, seed);
   const character = createCharacter(scene);
@@ -338,6 +338,7 @@ function initGame() {
     }
 
     if (!frozen) {
+      terrainApi.update(dt);
       landmarksApi.update(elapsed, quests.activeTargetId);
       propsApi.update(elapsed);
       effects.update(dt, elapsed, quests.routePoints);

@@ -64,14 +64,20 @@ export function createQuestSystem(scene, landmarksApi) {
     relicCount: 0,
     activeTargetId: 'aqueduct',
     routePoints: [],
+    roadMeters: 0,
+    shortcutMeters: 0,
     lastRouteKey: '',
-    deliveryActive: false,
-    deliveryDone: false,
-    deliveryTimeLeft: 120,
+    supplyActive: true,
+    supplyDone: false,
+    supplyTargetId: 'lighthouse',
     bannerTimer: 0,
     bannerKicker: '',
     bannerTitle: '',
     bannerSub: '',
+
+    getCapacityMultiplier() {
+      return 1 + state.relicCount * 0.12;
+    },
 
     getTargetLandmark() {
       return LANDMARKS.find((l) => l.id === state.activeTargetId) || LANDMARKS[1];
@@ -112,7 +118,6 @@ export function createQuestSystem(scene, landmarksApi) {
           `${litBeacons.size} / 5 Ancient Beacons Restored`
         );
       }
-      // Advance active target to next unlit beacon if current was lit
       if (state.activeTargetId === id) {
         const nextUnlit = LANDMARKS.find((l) => l.hasBeacon && !litBeacons.has(l.id));
         if (nextUnlit) state.activeTargetId = nextUnlit.id;
@@ -144,7 +149,6 @@ export function createQuestSystem(scene, landmarksApi) {
         }
       }
 
-      // Dijkstra over road graph
       const dist = new Array(graph.nodes.length).fill(Infinity);
       const prev = new Array(graph.nodes.length).fill(-1);
       const visited = new Array(graph.nodes.length).fill(false);
@@ -176,7 +180,13 @@ export function createQuestSystem(scene, landmarksApi) {
       pathNodes.reverse();
 
       const raw = [[fromX, fromZ], ...pathNodes.map((n) => [n.x, n.z]), [target.x, target.z]];
-      // Subdivide for smooth trail motes
+      let totalRoad = 0;
+      for (let i = 0; i < raw.length - 1; i++) {
+        totalRoad += Math.hypot(raw[i + 1][0] - raw[i][0], raw[i + 1][1] - raw[i][1]);
+      }
+      state.roadMeters = Math.round(totalRoad);
+      state.shortcutMeters = Math.round(Math.hypot(target.x - fromX, target.z - fromZ));
+
       const dense = [];
       for (let i = 0; i < raw.length - 1; i++) {
         const [ax, az] = raw[i];
@@ -208,16 +218,19 @@ export function createQuestSystem(scene, landmarksApi) {
         state.bannerTimer = Math.max(0, state.bannerTimer - dt);
       }
 
-      // Landmark discovery
       for (const lm of LANDMARKS) {
         if (!discovered.has(lm.id) && Math.hypot(px - lm.x, pz - lm.z) < lm.radius + 18) {
           discovered.add(lm.id);
           audio?.playDiscover();
-          state.showBanner('LANDMARK DISCOVERED', lm.name.toUpperCase(), lm.desc);
+          if (state.supplyActive && !state.supplyDone && lm.id === state.supplyTargetId) {
+            state.supplyDone = true;
+            state.showBanner('SUPPLIES DELIVERED', lm.name.toUpperCase(), 'Harbor Beacon Resupplied · +Solar Cell');
+          } else {
+            state.showBanner('LANDMARK DISCOVERED', lm.name.toUpperCase(), lm.desc);
+          }
         }
       }
 
-      // Relic pickups
       for (const r of relics) {
         if (r.collected) continue;
         r.gem.rotation.y = time * 1.8 + r.id;
@@ -228,18 +241,21 @@ export function createQuestSystem(scene, landmarksApi) {
           r.mesh.visible = false;
           state.relicCount++;
           audio?.playChime();
-          state.showBanner('RELIC COLLECTED', `VALLEY RELIC #${r.id + 1}`, `${state.relicCount} / 8 Relics Found`, 2.8);
+          state.showBanner(
+            'RELIC COLLECTED',
+            `VALLEY RELIC #${r.id + 1}`,
+            `${state.relicCount} / 8 Found · +12% Stamina & Solar Boost`,
+            3.0
+          );
         }
       }
 
-      // Recompute route periodically when position bucket changes
       const key = `${Math.round(px / 18)},${Math.round(pz / 18)}:${state.activeTargetId}`;
       if (key !== state.lastRouteKey) {
         state.lastRouteKey = key;
         state.computeRoute(px, pz, state.activeTargetId);
       }
 
-      // Beacon interaction (on foot)
       const nearBeacon = onFoot ? state.findNearestBeacon(px, pz) : null;
       if (nearBeacon && input.consumePress('KeyF')) {
         state.lightBeacon(nearBeacon.id);

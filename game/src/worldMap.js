@@ -136,7 +136,23 @@ export function createWorldMap(quests) {
   bakeTopography();
 
   function drawOverlayMarkers(ctx, px, pz, pyaw, roverPos, toCanvasCoords, showLabels) {
-    // Active planned route
+    // Direct Foot Shortcut line (when full map is open)
+    if (showLabels && quests.routePoints && quests.routePoints.length > 1) {
+      const target = quests.getTargetLandmark();
+      const [sx, sy] = toCanvasCoords(px, pz);
+      const [tx, ty] = toCanvasCoords(target.x, target.z);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(244, 198, 114, 0.75)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([3, 5]);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Active planned road route
     if (quests.routePoints && quests.routePoints.length > 1) {
       ctx.save();
       ctx.strokeStyle = '#4ee8d8';
@@ -266,14 +282,16 @@ export function createWorldMap(quests) {
 
       drawOverlayMarkers(ctx, px, pz, pyaw, roverPos, (wx, wz) => worldToMap(wx, wz, s), true);
 
-      // Legend in bottom-left of full map
-      ctx.fillStyle = 'rgba(18, 22, 28, 0.84)';
-      ctx.fillRect(10, s - 56, 206, 46);
+      // Legend & Route Choice comparison in bottom-left of full map
+      ctx.fillStyle = 'rgba(18, 22, 28, 0.88)';
+      ctx.fillRect(10, s - 74, 248, 64);
       ctx.font = '700 10px sans-serif';
       ctx.textAlign = 'left';
       ctx.fillStyle = '#4ee8d8';
-      ctx.fillText('--- ACTIVE TRAIL ROUTE', 18, s - 38);
-      ctx.fillStyle = '#ffcf67';
+      ctx.fillText(`--- ROAD ROUTE: ${quests.roadMeters}M (ROVER FASTEST)`, 18, s - 56);
+      ctx.fillStyle = '#f4c672';
+      ctx.fillText(`··· RIDGE SHORTCUT: ${quests.shortcutMeters}M (ON FOOT)`, 18, s - 39);
+      ctx.fillStyle = '#f7f1e3';
       ctx.fillText('● LIT BEACON   ■ SOLAR ROVER', 18, s - 21);
     },
 

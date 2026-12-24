@@ -159,7 +159,7 @@ export function createHud(quests, worldMap) {
         el.questDesc.textContent = 'Explore Beacon Valley freely or collect remaining relics.';
       } else {
         el.questTitle.textContent = `Relight ${target.name}`;
-        el.questDesc.textContent = `${targetDist}m away · Follow the glowing trail or chart a ridge shortcut.`;
+        el.questDesc.textContent = `Road ${quests.roadMeters}m (Rover) · Shortcut ${quests.shortcutMeters}m (Foot)`;
       }
 
       el.statBeacons.textContent = `${quests.litBeacons.size}/5`;

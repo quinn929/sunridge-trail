@@ -175,12 +175,12 @@ function buildAqueduct(scene) {
     }
   }
 
-  // Arch rings strictly below the bridge deck so roadway stays completely clear
+  // Arch rings strictly below the bridge deck, anchored cleanly inside the stone piers
   for (let i = 0; i < numArches; i++) {
     const ax = AQUEDUCT_X0 + (i + 0.5) * archSpan;
-    const archGeo = new THREE.TorusGeometry(archSpan * 0.34, 1.45, 8, 16, Math.PI);
+    const archGeo = new THREE.TorusGeometry(archSpan * 0.44, 1.65, 8, 18, Math.PI);
     const archNorth = new THREE.Mesh(archGeo, trimMat);
-    archNorth.position.set(ax, AQUEDUCT_DECK_Y - 14.5, AQUEDUCT_Z - 5.8);
+    archNorth.position.set(ax, AQUEDUCT_DECK_Y - 19.0, AQUEDUCT_Z - 5.8);
     archNorth.castShadow = true;
     g.add(archNorth);
 
@@ -280,30 +280,30 @@ function buildLighthouse(scene, lm) {
     emissiveIntensity: 1.8,
   });
 
-  // Striped tower segments
-  addCyl(g, 5.4, 6.2, 3.0, 10, 0, 1.5, 0, darkMat);
-  addCyl(g, 4.6, 5.2, 7.5, 10, 0, 6.7, 0, whiteMat);
-  addCyl(g, 4.0, 4.6, 7.5, 10, 0, 14.2, 0, redMat);
-  addCyl(g, 3.4, 4.0, 7.5, 10, 0, 21.7, 0, whiteMat);
-  addCyl(g, 3.0, 3.4, 5.5, 10, 0, 28.2, 0, redMat);
+  // Striped tower segments (taller coastal silhouette)
+  addCyl(g, 5.8, 6.8, 3.6, 10, 0, 1.8, 0, darkMat);
+  addCyl(g, 5.0, 5.6, 9.0, 10, 0, 8.1, 0, whiteMat);
+  addCyl(g, 4.4, 5.0, 9.0, 10, 0, 17.1, 0, redMat);
+  addCyl(g, 3.8, 4.4, 9.0, 10, 0, 26.1, 0, whiteMat);
+  addCyl(g, 3.3, 3.8, 7.0, 10, 0, 34.1, 0, redMat);
 
   // Gallery + Lantern Room + Dome
-  addCyl(g, 4.2, 4.2, 1.0, 12, 0, 31.4, 0, darkMat);
-  addCyl(g, 2.5, 2.5, 4.2, 10, 0, 34.0, 0, glassMat, false);
-  const cap = new THREE.Mesh(new THREE.ConeGeometry(3.2, 3.4, 10), redMat);
-  cap.position.set(0, 37.8, 0);
+  addCyl(g, 4.6, 4.6, 1.1, 12, 0, 38.2, 0, darkMat);
+  addCyl(g, 2.8, 2.8, 4.8, 10, 0, 41.2, 0, glassMat, false);
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(3.6, 3.8, 10), redMat);
+  cap.position.set(0, 45.5, 0);
   g.add(cap);
 
   // Rotating volumetric light beam
   const beamRig = new THREE.Group();
-  beamRig.position.set(0, 34.0, 0);
-  const coneGeo = new THREE.ConeGeometry(16, 130, 16, 1, true);
-  coneGeo.translate(0, -65, 0);
+  beamRig.position.set(0, 41.2, 0);
+  const coneGeo = new THREE.ConeGeometry(18, 155, 16, 1, true);
+  coneGeo.translate(0, -77.5, 0);
   coneGeo.rotateX(Math.PI / 2);
   const coneMat = new THREE.MeshBasicMaterial({
     color: 0xffe49c,
     transparent: true,
-    opacity: 0.17,
+    opacity: 0.22,
     side: THREE.DoubleSide,
     depthWrite: false,
     blending: THREE.AdditiveBlending,

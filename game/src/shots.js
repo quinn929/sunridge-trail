@@ -24,13 +24,13 @@ export function applyShotPreset(shotName, ctx) {
     quests.relicCount = 3;
     quests.setActiveTarget('windmill');
 
-    character.setPose(-108, 92, 2.22);
+    character.setPose(-124, 112, 2.38);
     vehicle.setOccupied(false);
-    vehicle.setPose(-103.5, 95.5, 2.12);
-    quests.computeRoute(-108, 92, 'windmill');
+    vehicle.setPose(-119.5, 115.5, 2.26);
+    quests.computeRoute(-124, 112, 'windmill');
 
-    const cy = getSurfaceHeight(-118, 103) + 5.2;
-    cameraRig.setShotFraming([-118, cy, 103], [85, 37, -45], 54);
+    const cy = getSurfaceHeight(-135, 125) + 7.6;
+    cameraRig.setShotFraming([-135, cy, 125], [22, 36, -95], 58);
     landmarksApi.update(1.4, 'windmill');
     effects.update(0.016, 1.4, quests.routePoints);
     return { mode: 'playing', freeze: true };
@@ -53,8 +53,8 @@ export function applyShotPreset(shotName, ctx) {
     character.mesh.visible = false;
     quests.computeRoute(38, 20, 'windmill');
 
-    // Closer dramatic 3/4 canyon bridge framing showing larger Rover, sandstone arches, turquoise river, and Windmills
-    cameraRig.setShotFraming([10, 49.6, 36.5], [75, 46, -22], 56);
+    // Elevated 3/4 canyon bridge framing showing Rover, 5 stone arches, turquoise river below, and Windmills ahead
+    cameraRig.setShotFraming([-12, 48.2, 62], [70, 34, -18], 55);
     for (let i = 0; i < 20; i++) {
       effects.spawnDust(36 - i * 0.9, 44.3, 20 + (i % 2 === 0 ? -0.85 : 0.85), 1.35);
     }
@@ -102,8 +102,8 @@ export function applyShotPreset(shotName, ctx) {
     quests.setActiveTarget('observatory');
     quests.computeRoute(318, -276, 'observatory');
 
-    const camY = getSurfaceHeight(292, -252) + 5.2;
-    cameraRig.setShotFraming([292, camY, -252], [332, getSurfaceHeight(bx, bz) + 12.5, -276], 58);
+    const camY = getSurfaceHeight(304, -264) + 4.4;
+    cameraRig.setShotFraming([304, camY, -264], [334, getSurfaceHeight(bx, bz) + 11.5, -278], 58);
     effects.spawnBurst(bx, getSurfaceHeight(bx, bz) + 3.5, bz, 0xffcf67, 36);
     effects.update(0.06, 4.0, quests.routePoints);
     landmarksApi.update(4.0, 'observatory');
