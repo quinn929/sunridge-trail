@@ -29,8 +29,8 @@ export function applyShotPreset(shotName, ctx) {
     vehicle.setPose(-119.5, 115.5, 2.26);
     quests.computeRoute(-124, 112, 'windmill');
 
-    const cy = getSurfaceHeight(-135, 125) + 7.6;
-    cameraRig.setShotFraming([-135, cy, 125], [22, 36, -95], 58);
+    const cy = getSurfaceHeight(-136, 126) + 8.6;
+    cameraRig.setShotFraming([-136, cy, 126], [6, 37, -95], 58);
     landmarksApi.update(1.4, 'windmill');
     effects.update(0.016, 1.4, quests.routePoints);
     return { mode: 'playing', freeze: true };
@@ -53,8 +53,8 @@ export function applyShotPreset(shotName, ctx) {
     character.mesh.visible = false;
     quests.computeRoute(38, 20, 'windmill');
 
-    // Elevated 3/4 canyon bridge framing showing Rover, 5 stone arches, turquoise river below, and Windmills ahead
-    cameraRig.setShotFraming([-12, 48.2, 62], [70, 34, -18], 55);
+    // Closer 3/4 canyon bridge framing showcasing larger Solar Rover with solar grid, 5 arches & river below
+    cameraRig.setShotFraming([4, 48.2, 44], [72, 42, -16], 56);
     for (let i = 0; i < 20; i++) {
       effects.spawnDust(36 - i * 0.9, 44.3, 20 + (i % 2 === 0 ? -0.85 : 0.85), 1.35);
     }

@@ -208,7 +208,7 @@ export function buildWorldProps(scene, seed = 1) {
     }
   }
 
-  // Crossroads Trail Pavilion (210, -50) & Trail Fork Signpost (-115, 110)
+  // Crossroads Trail Pavilion (210, -50), Trailhead Overlook Camp (-134, 108), & Tidal Ford Stepping Stones (z=360)
   for (const [cx, cz] of [
     [210, -50],
     [-115, 110],
@@ -222,6 +222,91 @@ export function buildWorldProps(scene, seed = 1) {
     arm.position.set(cx + 8.5, cy + 3.0, cz + 4);
     postGroup.add(arm);
   }
+
+  // Trailhead Overlook Waystation Shelter (-135, 107) framing the ridge overlooking Aqueduct
+  const campG = new THREE.Group();
+  const campY = getSurfaceHeight(-135, 107);
+  campG.position.set(-135, campY, 107);
+  campG.rotation.y = 0.65;
+  const roofTimber = new THREE.MeshStandardMaterial({ color: 0xb2543a, roughness: 0.8 });
+  for (const [px, pz] of [[-2.4, -1.8], [2.4, -1.8], [-2.4, 1.8], [2.4, 1.8]]) {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 3.4, 6), postMat);
+    p.position.set(px, 1.7, pz);
+    p.castShadow = true;
+    campG.add(p);
+  }
+  const shelterRoof = new THREE.Mesh(new THREE.ConeGeometry(4.2, 1.8, 4), roofTimber);
+  shelterRoof.position.set(0, 4.1, 0);
+  shelterRoof.rotation.y = Math.PI / 4;
+  shelterRoof.castShadow = true;
+  campG.add(shelterRoof);
+  const crate = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 1.1), postMat);
+  crate.position.set(1.2, 0.45, 0.4);
+  campG.add(crate);
+  const lanternBulb = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), glowMat);
+  lanternBulb.position.set(-1.9, 2.7, 1.9);
+  campG.add(lanternBulb);
+  postGroup.add(campG);
+
+  // Tidal Ford Stepping-Stone Pillars across river at z = 360
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0xcabaa1, roughness: 0.9 });
+  for (let fx = 86; fx <= 162; fx += 9.5) {
+    const fy = getSurfaceHeight(fx, 360);
+    const pil = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.5, 1.8, 7), stoneMat);
+    pil.position.set(fx, Math.max(-0.2, fy + 0.3), 360 + Math.sin(fx) * 2.5);
+    pil.receiveShadow = true;
+    postGroup.add(pil);
+  }
+
+  // 3 Friendly Trail Ranger NPCs (at Outpost, Trailhead Overlook, and Windmill Plateau)
+  const npcs = [];
+  const npcCoords = [
+    [-350, 292, 2.0],
+    [-131, 108, 2.3],
+    [332, -264, 3.8],
+  ];
+  const npcCoat = new THREE.MeshStandardMaterial({ color: 0xd97d42, roughness: 0.75 });
+  const npcHat = new THREE.MeshStandardMaterial({ color: 0xf2e3c2, roughness: 0.8 });
+  for (const [nx, nz, nyaw] of npcCoords) {
+    const ng = new THREE.Group();
+    const ny = getSurfaceHeight(nx, nz);
+    ng.position.set(nx, ny, nz);
+    ng.rotation.y = nyaw;
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 1.35, 7), npcCoat);
+    body.position.y = 0.75;
+    body.castShadow = true;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), npcHat);
+    head.position.y = 1.6;
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.55, 0.16), npcCoat);
+    arm.position.set(0.36, 1.25, 0);
+    arm.rotation.z = -0.5;
+    ng.add(body, head, arm);
+    postGroup.add(ng);
+    npcs.push({ group: ng, arm, baseY: ny });
+  }
+
+  // Wild Valley Ibex / Deer grazing in sunlit meadows
+  const deerList = [];
+  const deerMat = new THREE.MeshStandardMaterial({ color: 0xc28f5d, roughness: 0.85 });
+  for (let i = 0; i < 14; i++) {
+    const dx = -240 + rng() * 620;
+    const dz = -340 + rng() * 620;
+    const dy = terrainHeight(dx, dz);
+    if (dy < WATER_LEVEL + 4 || riverDistance(dx, dz) < 14 || roadDistance(dx, dz) < 14) continue;
+    const dg = new THREE.Group();
+    dg.position.set(dx, dy, dz);
+    dg.rotation.y = rng() * Math.PI * 2;
+    const dBody = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.65, 1.4), deerMat);
+    dBody.position.y = 0.85;
+    dBody.castShadow = true;
+    const dNeck = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.65, 0.32), deerMat);
+    dNeck.position.set(0, 1.25, 0.62);
+    dNeck.rotation.x = 0.3;
+    dg.add(dBody, dNeck);
+    postGroup.add(dg);
+    deerList.push({ group: dg, phase: rng() * 6.28, originX: dx, originZ: dz });
+  }
+
   scene.add(postGroup);
 
   // 4. Warm Lit Sunset Cumulus Cloud Banks
@@ -284,6 +369,13 @@ export function buildWorldProps(scene, seed = 1) {
       for (const c of clouds) {
         c.group.position.x += c.speed * 0.016;
         if (c.group.position.x > 1450) c.group.position.x = -1450;
+      }
+      for (const n of npcs) {
+        n.arm.rotation.z = -0.5 + Math.sin(time * 2.8) * 0.25;
+      }
+      for (const d of deerList) {
+        d.group.position.y = getSurfaceHeight(d.group.position.x, d.group.position.z);
+        d.group.rotation.y += Math.sin(time * 0.4 + d.phase) * 0.004;
       }
       for (const b of birds) {
         const a = time * b.speed + b.phase;

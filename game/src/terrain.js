@@ -103,6 +103,12 @@ export function terrainHeight(x, z) {
       const approachR = Math.exp(-((x - (AQUEDUCT_X1 + 30)) ** 2 + (z - AQUEDUCT_Z) ** 2) / (76 * 76));
       const blend = Math.min(1, approachL + approachR);
       h = h * (1 - blend) + AQUEDUCT_DECK_Y * blend;
+    } else if (lm.id === 'observatory') {
+      const target = LANDMARK_ELEV[lm.id];
+      const pad = Math.exp(-(d * d) / ((lm.radius * 2.8) ** 2));
+      const flat = 1 - smoothstep(lm.radius * 0.7, lm.radius * 2.4, d);
+      const weight = Math.max(pad * 0.9, flat);
+      h = h * (1 - weight) + target * weight;
     } else {
       const target = LANDMARK_ELEV[lm.id];
       const pad = Math.exp(-(d * d) / ((lm.radius * 1.7) ** 2));
@@ -112,13 +118,18 @@ export function terrainHeight(x, z) {
     }
   }
 
-  // Carve canyon river gorge cleanly
+  // Carve canyon river gorge cleanly (with shallow Tidal Sandbar Ford at z=360)
   if (z > -640) {
     const headFade = smoothstep(-640, -490, z);
     const rd = riverDistance(x, z);
     const carve = (1 - smoothstep(-6, 36, rd)) * headFade;
-    h = h * (1 - carve) + (-8.5) * carve;
+    const fordRaise = Math.exp(-((z - 360) ** 2) / (26 * 26)) * 8.1;
+    h = h * (1 - carve) + (-8.5 + fordRaise) * carve;
   }
+
+  // Open sightline notch on west canyon lip so turquoise river shines from Trailhead Overlook
+  const sightNotch = Math.exp(-((x + 68) ** 2 + (z - 52) ** 2) / (68 * 68));
+  h = h * (1 - sightNotch * 0.45) + 34 * (sightNotch * 0.45);
 
   // Carve southern sea bay
   const cf = coastFactor(x, z);
@@ -262,10 +273,10 @@ export function buildTerrain(scene) {
 
     if (y < WATER_LEVEL + 2.8) {
       tmp.copy(rivDist < 12 ? cRiverBed : cSand);
-    } else if (slope > 0.52) {
-      tmp.copy(y > 105 ? cLime : cTerra);
-    } else if (y > 115) {
-      tmp.copy(cLime).lerp(cScrub, 0.24);
+    } else if (slope > 0.64) {
+      tmp.copy(y > 118 ? cLime : cTerra);
+    } else if (y > 122) {
+      tmp.copy(cLime).lerp(cScrub, 0.28);
     } else if (y > 65) {
       tmp.copy(cScrub).lerp(cTerra, 0.28);
     } else {

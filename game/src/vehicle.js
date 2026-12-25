@@ -7,10 +7,43 @@ export function createVehicle(scene) {
   const bodyRig = new THREE.Group();
   root.add(bodyRig);
 
-  const orangeMat = new THREE.MeshStandardMaterial({ color: 0xdd6b42, roughness: 0.45, metalness: 0.18 });
-  const creamMat = new THREE.MeshStandardMaterial({ color: 0xefe5d0, roughness: 0.55 });
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x2c323b, roughness: 0.65, metalness: 0.4 });
-  const solarMat = new THREE.MeshStandardMaterial({ color: 0x1e4472, roughness: 0.25, metalness: 0.65 });
+  const orangeMat = new THREE.MeshStandardMaterial({ color: 0xe26e44, roughness: 0.42, metalness: 0.18 });
+  const creamMat = new THREE.MeshStandardMaterial({ color: 0xf2e8d4, roughness: 0.52 });
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x2c323b, roughness: 0.6, metalness: 0.45 });
+
+  // Photovoltaic solar-grid roof texture
+  const solarCanvas = document.createElement('canvas');
+  solarCanvas.width = 128;
+  solarCanvas.height = 128;
+  const sctx = solarCanvas.getContext('2d');
+  sctx.fillStyle = '#184b86';
+  sctx.fillRect(0, 0, 128, 128);
+  sctx.strokeStyle = '#6fe3f2';
+  sctx.lineWidth = 3;
+  for (let g = 16; g < 128; g += 32) {
+    sctx.beginPath();
+    sctx.moveTo(g, 0);
+    sctx.lineTo(g, 128);
+    sctx.moveTo(0, g);
+    sctx.lineTo(128, g);
+    sctx.stroke();
+  }
+  sctx.strokeStyle = '#c8eef7';
+  sctx.lineWidth = 4;
+  sctx.strokeRect(4, 4, 120, 120);
+  const solarTex = new THREE.CanvasTexture(solarCanvas);
+  const solarMat = new THREE.MeshStandardMaterial({
+    map: solarTex,
+    roughness: 0.22,
+    metalness: 0.55,
+    emissive: 0x164a7a,
+    emissiveIntensity: 0.35,
+  });
+  const cyanMat = new THREE.MeshStandardMaterial({
+    color: 0x56f0e0,
+    emissive: 0x27cbbd,
+    emissiveIntensity: 1.5,
+  });
   const tireMat = new THREE.MeshStandardMaterial({ color: 0x222428, roughness: 0.9 });
   const rimMat = new THREE.MeshStandardMaterial({ color: 0xd0c6b4, roughness: 0.4, metalness: 0.5 });
   const headMat = new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffd277, emissiveIntensity: 1.9 });
@@ -68,9 +101,22 @@ export function createVehicle(scene) {
   roofFrame.castShadow = true;
   bodyRig.add(roofFrame);
 
-  const solarPanel = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.08, 1.74), solarMat);
+  const solarPanel = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.09, 1.8), solarMat);
   solarPanel.position.set(0, 2.19, -0.22);
   bodyRig.add(solarPanel);
+
+  // Roof expedition light bar & rear dual cyan solar canisters
+  for (const lx of [-0.55, 0, 0.55]) {
+    const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.14, 8), headMat);
+    pod.rotation.x = Math.PI / 2;
+    pod.position.set(lx, 2.26, 0.72);
+    bodyRig.add(pod);
+  }
+  for (const cx of [-0.62, 0.62]) {
+    const cell = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.62, 8), cyanMat);
+    cell.position.set(cx, 1.38, -1.56);
+    bodyRig.add(cell);
+  }
 
   // Seats & Steering Wheel
   const seatL = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.66, 0.56), frameMat);

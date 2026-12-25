@@ -59,11 +59,17 @@ export function createCharacter(scene) {
   packLantern.position.set(0.22, 0.2, -0.36);
   torso.add(packLantern);
 
-  // Scarf tail
-  const scarfTail = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.56, 0.06), scarfMat);
-  scarfTail.position.set(-0.08, 0.52, -0.22);
-  scarfTail.rotation.x = 0.25;
+  // Scarf / Explorer Cape
+  const scarfTail = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.72, 0.06), scarfMat);
+  scarfTail.position.set(0, 0.44, -0.24);
+  scarfTail.rotation.x = 0.28;
   torso.add(scarfTail);
+
+  const shoulderL = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), jacketMat);
+  shoulderL.position.set(-0.36, 0.68, 0);
+  const shoulderR = shoulderL.clone();
+  shoulderR.position.x = 0.36;
+  torso.add(shoulderL, shoulderR);
 
   // Arms
   const armGeo = new THREE.BoxGeometry(0.2, 0.64, 0.2);

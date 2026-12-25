@@ -321,7 +321,7 @@ function buildLighthouse(scene, lm) {
 
   scene.add(g);
 
-  // Harbor Pier & Sailboat down in the bay
+  // Harbor Pier & 2 Sailboats down in the bay
   const pierG = new THREE.Group();
   const woodMat = new THREE.MeshStandardMaterial({ color: 0x735138, roughness: 0.88 });
   const sailMat = new THREE.MeshStandardMaterial({ color: 0xf9f3e8, roughness: 0.65, side: THREE.DoubleSide });
@@ -331,7 +331,6 @@ function buildLighthouse(scene, lm) {
     addCyl(pierG, 0.25, 0.25, 4, 6, px, -1, -2.0, woodMat);
     addCyl(pierG, 0.25, 0.25, 4, 6, px, -1, 2.0, woodMat);
   }
-  // Docked sailboat
   const boat = new THREE.Group();
   boat.position.set(-16, 0.2, 8);
   boat.rotation.y = 0.5;
@@ -343,6 +342,11 @@ function buildLighthouse(scene, lm) {
   sail.scale.set(0.15, 1, 1);
   boat.add(sail);
   pierG.add(boat);
+
+  const boat2 = boat.clone();
+  boat2.position.set(34, 0.2, 26);
+  boat2.rotation.y = -0.7;
+  pierG.add(boat2);
   scene.add(pierG);
 
   const bx = lm.x - 18;
@@ -455,9 +459,45 @@ export function buildLandmarks(scene) {
     monolith.beacon,
   ];
 
-  // Add beacons to scene
+  // Add beacons to scene + Golden Sky-Relay Arcs linking lit beacons
   for (const b of beacons) {
     scene.add(b.group);
+  }
+
+  const relayGroup = new THREE.Group();
+  scene.add(relayGroup);
+  const relayMat = new THREE.MeshBasicMaterial({
+    color: 0xffd778,
+    transparent: true,
+    opacity: 0.48,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const relayArcs = [];
+
+  function rebuildRelays() {
+    while (relayGroup.children.length > 0) {
+      relayGroup.remove(relayGroup.children[0]);
+    }
+    relayArcs.length = 0;
+    const litList = beacons.filter((b) => b.lit);
+    if (litList.length < 2) return;
+    for (let i = 0; i < litList.length - 1; i++) {
+      const a = litList[i];
+      const b = litList[i + 1];
+      const midX = (a.x + b.x) * 0.5;
+      const midZ = (a.z + b.z) * 0.5;
+      const dist = Math.hypot(b.x - a.x, b.z - a.z);
+      const midY = Math.max(a.y, b.y) + 95 + dist * 0.12;
+      const curve = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(a.x, a.y + 42, a.z),
+        new THREE.Vector3(midX, midY, midZ),
+        new THREE.Vector3(b.x, b.y + 42, b.z)
+      );
+      const arcMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.75, 6, false), relayMat);
+      relayGroup.add(arcMesh);
+      relayArcs.push(arcMesh);
+    }
   }
 
   return {
@@ -467,9 +507,10 @@ export function buildLandmarks(scene) {
       if (!b) return;
       b.lit = lit;
       b.beam.visible = lit;
-      b.beamMat.opacity = lit ? 0.34 : 0;
+      b.beamMat.opacity = lit ? 0.36 : 0;
       b.guideHalo.visible = !lit;
-      b.glowMat.emissiveIntensity = lit ? 2.6 : 0.45;
+      b.glowMat.emissiveIntensity = lit ? 2.8 : 0.45;
+      rebuildRelays();
     },
     update(time, activeTargetId) {
       for (const r of windmill.rotors) {

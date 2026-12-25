@@ -168,7 +168,18 @@ export function createWorldMap(quests) {
       ctx.restore();
     }
 
-    // Landmarks
+    // Tidal Sandbar Ford crossing indicator
+    const [fx, fy] = toCanvasCoords(125, 360);
+    ctx.strokeStyle = 'rgba(236, 213, 173, 0.85)';
+    ctx.lineWidth = showLabels ? 2.5 : 1.8;
+    ctx.setLineDash([2, 3]);
+    ctx.beginPath();
+    ctx.moveTo(fx - 14, fy);
+    ctx.lineTo(fx + 14, fy);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Landmarks with distinctive vector silhouettes
     for (const lm of LANDMARKS) {
       const [lx, ly] = toCanvasCoords(lm.x, lm.z);
       const isTarget = lm.id === quests.activeTargetId;
@@ -177,19 +188,38 @@ export function createWorldMap(quests) {
 
       if (isTarget) {
         ctx.beginPath();
-        ctx.arc(lx, ly, showLabels ? 11 : 7, 0, Math.PI * 2);
+        ctx.arc(lx, ly, showLabels ? 12 : 8, 0, Math.PI * 2);
         ctx.strokeStyle = '#4ee8d8';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.2;
         ctx.stroke();
       }
 
       ctx.beginPath();
-      ctx.arc(lx, ly, showLabels ? 5.5 : 4, 0, Math.PI * 2);
+      ctx.arc(lx, ly, showLabels ? 6.5 : 4.5, 0, Math.PI * 2);
       ctx.fillStyle = isLit ? '#ffcf67' : isDiscovered ? '#ffffff' : '#8b95a5';
       ctx.fill();
       ctx.lineWidth = 1.6;
       ctx.strokeStyle = '#181c22';
       ctx.stroke();
+
+      // Tiny inner glyph per landmark type
+      ctx.strokeStyle = '#181c22';
+      ctx.lineWidth = 1.3;
+      if (lm.id === 'windmill') {
+        ctx.beginPath();
+        ctx.moveTo(lx - 3, ly - 3);
+        ctx.lineTo(lx + 3, ly + 3);
+        ctx.moveTo(lx + 3, ly - 3);
+        ctx.lineTo(lx - 3, ly + 3);
+        ctx.stroke();
+      } else if (lm.id === 'aqueduct') {
+        ctx.fillStyle = '#181c22';
+        ctx.fillRect(lx - 3.5, ly - 1.5, 7, 3);
+      } else if (lm.id === 'observatory') {
+        ctx.beginPath();
+        ctx.arc(lx, ly + 1, 3, Math.PI, 0);
+        ctx.stroke();
+      }
 
       if (showLabels) {
         ctx.font = '700 11px sans-serif';
