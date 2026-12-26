@@ -105,9 +105,9 @@ export function terrainHeight(x, z) {
       h = h * (1 - blend) + AQUEDUCT_DECK_Y * blend;
     } else if (lm.id === 'observatory') {
       const target = LANDMARK_ELEV[lm.id];
-      const pad = Math.exp(-(d * d) / ((lm.radius * 2.8) ** 2));
-      const flat = 1 - smoothstep(lm.radius * 0.7, lm.radius * 2.4, d);
-      const weight = Math.max(pad * 0.9, flat);
+      const pad = Math.exp(-(d * d) / ((lm.radius * 3.4) ** 2));
+      const flat = 1 - smoothstep(lm.radius * 0.65, lm.radius * 2.8, d);
+      const weight = Math.max(pad * 0.88, flat);
       h = h * (1 - weight) + target * weight;
     } else {
       const target = LANDMARK_ELEV[lm.id];
@@ -271,17 +271,20 @@ export function buildTerrain(scene) {
     const rDist = roadDistance(x, z);
     const rivDist = riverDistance(x, z);
 
-    if (y < WATER_LEVEL + 2.8) {
-      tmp.copy(rivDist < 12 ? cRiverBed : cSand);
-    } else if (slope > 0.64) {
-      tmp.copy(y > 118 ? cLime : cTerra);
-    } else if (y > 122) {
-      tmp.copy(cLime).lerp(cScrub, 0.28);
-    } else if (y > 65) {
-      tmp.copy(cScrub).lerp(cTerra, 0.28);
-    } else {
-      const grassMix = fbm2D(x * 0.012, z * 0.012, 2, 777);
-      tmp.copy(cGrass).lerp(cScrub, grassMix);
+    const grassMix = fbm2D(x * 0.012, z * 0.012, 2, 777);
+    tmp.copy(cGrass).lerp(cScrub, grassMix);
+
+    const elevHigh = smoothstep(72, 158, y);
+    tmp.lerp(cLime, elevHigh * 0.72);
+
+    const cliffBlend = smoothstep(0.36, 0.74, slope);
+    const cliffColor = new THREE.Color().copy(cTerra).lerp(cLime, smoothstep(95, 148, y));
+    tmp.lerp(cliffColor, cliffBlend * 0.88);
+
+    if (y < WATER_LEVEL + 3.4) {
+      const shoreT = 1 - smoothstep(WATER_LEVEL + 0.4, WATER_LEVEL + 3.4, y);
+      const shoreCol = rivDist < 12 ? cRiverBed : cSand;
+      tmp.lerp(shoreCol, shoreT);
     }
 
     const onBridge = x > AQUEDUCT_X0 + 4 && x < AQUEDUCT_X1 - 4 && Math.abs(z - AQUEDUCT_Z) < 12;

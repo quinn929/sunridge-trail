@@ -164,7 +164,7 @@ export function createHud(quests, worldMap) {
 
       el.statBeacons.textContent = `${quests.litBeacons.size}/5`;
       el.statLandmarks.textContent = `${quests.discovered.size}/6`;
-      el.statRelics.textContent = `${quests.relicCount}/8`;
+      el.statRelics.textContent = `${quests.relicCount}/8 (+${quests.relicCount * 12}%)`;
 
       const kmh = Math.round(Math.abs(speedMeters) * 1.85);
       el.modeLabel.textContent = onFoot ? 'ON FOOT' : 'SOLAR ROVER';

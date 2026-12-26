@@ -169,6 +169,31 @@ export function buildWorldProps(scene, seed = 1) {
   shrubs.count = placedShrubs;
   scene.add(shrubs);
 
+  // 2c. Sunlit Mediterranean Wildflowers dotting grass meadows
+  const flowerCount = 1350;
+  const flowerGeo = new THREE.DodecahedronGeometry(0.32, 0);
+  const flowerMat = new THREE.MeshStandardMaterial({ color: 0xf4c672, roughness: 0.7 });
+  const flowers = new THREE.InstancedMesh(flowerGeo, flowerMat, flowerCount);
+  let placedFlowers = 0;
+  for (let i = 0; i < 4200 && placedFlowers < flowerCount; i++) {
+    const x = (rng() * 2 - 1) * (WORLD_HALF - 110);
+    const z = (rng() * 2 - 1) * (WORLD_HALF - 110);
+    const y = terrainHeight(x, z);
+    if (y < WATER_LEVEL + 3 || y > 92) continue;
+    if (riverDistance(x, z) < 9 || roadDistance(x, z) < 6.2) continue;
+    const sc = 0.7 + rng() * 0.9;
+    dummy.position.set(x, y + 0.16, z);
+    dummy.rotation.set(0, rng() * 6, 0);
+    dummy.scale.set(sc * 1.4, sc * 0.8, sc * 1.4);
+    dummy.updateMatrix();
+    flowers.setMatrixAt(placedFlowers, dummy.matrix);
+    colorTmp.setHex(rng() > 0.35 ? 0xf6ca6b : 0xe8836b);
+    flowers.setColorAt(placedFlowers, colorTmp);
+    placedFlowers++;
+  }
+  flowers.count = placedFlowers;
+  scene.add(flowers);
+
   // 3. Road Trailhead Posts, Lanterns & Waypoint Camps
   const postGroup = new THREE.Group();
   const postMat = new THREE.MeshStandardMaterial({ color: 0x5f422e, roughness: 0.9 });
@@ -247,6 +272,25 @@ export function buildWorldProps(scene, seed = 1) {
   lanternBulb.position.set(-1.9, 2.7, 1.9);
   campG.add(lanternBulb);
   postGroup.add(campG);
+
+  // Glowing Trail Wind-Current Boost Rings along main valley routes
+  const ringMat = new THREE.MeshStandardMaterial({
+    color: 0x56f0e0,
+    emissive: 0x26c7b7,
+    emissiveIntensity: 1.5,
+    roughness: 0.25,
+  });
+  for (const [rx, rz, ryaw] of [
+    [-68, 66, 0.72],
+    [165, -28, 1.2],
+    [275, -145, 0.55],
+  ]) {
+    const ry = getSurfaceHeight(rx, rz);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(4.6, 0.24, 8, 22, Math.PI * 1.15), ringMat);
+    ring.position.set(rx, ry + 1.1, rz);
+    ring.rotation.y = ryaw;
+    postGroup.add(ring);
+  }
 
   // Tidal Ford Stepping-Stone Pillars across river at z = 360
   const stoneMat = new THREE.MeshStandardMaterial({ color: 0xcabaa1, roughness: 0.9 });

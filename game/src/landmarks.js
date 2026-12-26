@@ -189,11 +189,22 @@ function buildAqueduct(scene) {
     g.add(archSouth);
   }
 
-  // Tall western & eastern sandstone portal arches framing the bridge silhouette
+  // Tall western & eastern sandstone portal arches framing the bridge silhouette + hanging banners
+  const bannerMat = new THREE.MeshStandardMaterial({ color: 0xc94e38, roughness: 0.7, side: THREE.DoubleSide });
+  const foamMat = new THREE.MeshBasicMaterial({ color: 0xc8f4f8, transparent: true, opacity: 0.55 });
   for (const gx of [AQUEDUCT_X0 + 3, AQUEDUCT_X1 - 3]) {
     addBox(g, 2.8, 11.5, 2.6, gx, AQUEDUCT_DECK_Y + 5.75, AQUEDUCT_Z - 6.8, stoneMat);
     addBox(g, 2.8, 11.5, 2.6, gx, AQUEDUCT_DECK_Y + 5.75, AQUEDUCT_Z + 6.8, stoneMat);
     addBox(g, 3.2, 2.2, 16.8, gx, AQUEDUCT_DECK_Y + 12.2, AQUEDUCT_Z, trimMat);
+    addBox(g, 0.15, 4.2, 1.5, gx, AQUEDUCT_DECK_Y + 8.6, AQUEDUCT_Z - 6.8, bannerMat, false);
+    addBox(g, 0.15, 4.2, 1.5, gx, AQUEDUCT_DECK_Y + 8.6, AQUEDUCT_Z + 6.8, bannerMat, false);
+  }
+  for (let i = 1; i < numArches; i++) {
+    const px = AQUEDUCT_X0 + i * archSpan;
+    const foam = new THREE.Mesh(new THREE.RingGeometry(3.2, 5.4, 14), foamMat);
+    foam.rotation.x = -Math.PI / 2;
+    foam.position.set(px, 0.16, AQUEDUCT_Z);
+    g.add(foam);
   }
 
   // Side bastion platform for Aqueduct Beacon
@@ -252,12 +263,17 @@ function buildWindmills(scene, lm) {
     rotors.push({ hub, phase: m.phase });
   }
 
-  // Miller stone barn
+  // Miller stone barn + terrace lanterns
   addBox(g, 11, 5, 8, 12, 2.5, -18, wallMat);
   const barnRoof = new THREE.Mesh(new THREE.ConeGeometry(7.2, 3.4, 4), roofMat);
   barnRoof.position.set(12, 6.6, -18);
   barnRoof.rotation.y = Math.PI / 4;
   g.add(barnRoof);
+
+  for (const [tx, tz] of [[-18, -14], [-8, -26], [10, -26]]) {
+    addCyl(g, 0.35, 0.45, 2.6, 6, tx, 1.3, tz, woodMat);
+    addBox(g, 0.7, 0.7, 0.7, tx, 2.8, tz, winMat, false);
+  }
 
   scene.add(g);
   const bx = lm.x - 14;
@@ -377,7 +393,7 @@ function buildObservatory(scene, lm) {
     w.rotation.y = -ang + Math.PI / 2;
   }
 
-  // Verdigris-copper dome
+  // Verdigris-copper dome + golden equatorial collar
   const dome = new THREE.Mesh(
     new THREE.SphereGeometry(16.8, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.52),
     copperMat
@@ -385,6 +401,11 @@ function buildObservatory(scene, lm) {
   dome.position.set(0, 18.0, 0);
   dome.castShadow = true;
   g.add(dome);
+
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(16.9, 0.45, 8, 24), brassMat);
+  collar.rotation.x = Math.PI / 2;
+  collar.position.set(0, 18.1, 0);
+  g.add(collar);
 
   // Brass telescope barrel jutting skyward
   const scope = new THREE.Group();
