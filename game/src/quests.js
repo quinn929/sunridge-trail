@@ -1,269 +1,218 @@
-import * as THREE from 'three';
-import { LANDMARKS, RELIC_COORDS, ROAD_SEGMENTS } from './config.js';
-import { getSurfaceHeight } from './terrain.js';
+import { LANDMARKS, RELICS, RELIC_BONUS, getLandmarkById, getLandmarkTargetPos } from './config.js';
+import { computeRouteComparison } from './routes.js';
 
-function buildRoadGraph() {
-  const nodes = [];
-  const adj = new Map();
+const VALID_LANDMARK_IDS = new Set(LANDMARKS.map((l) => l.id));
+const VALID_BEACON_IDS = new Set(LANDMARKS.filter((l) => l.hasBeacon).map((l) => l.id));
+const VALID_RELIC_IDS = new Set(RELICS.map((r) => r.id));
 
-  function getOrAddNode(x, z) {
-    for (let i = 0; i < nodes.length; i++) {
-      if (Math.hypot(nodes[i].x - x, nodes[i].z - z) < 4) return i;
-    }
-    const idx = nodes.length;
-    nodes.push({ x, z });
-    adj.set(idx, []);
-    return idx;
-  }
+export function createQuestSystem() {
+  const discovered = new Set(['waystation']);
+  const beaconsLit = new Set();
+  const relicsCollected = new Set();
 
-  for (const [, , pts] of ROAD_SEGMENTS) {
-    for (let i = 0; i < pts.length - 1; i++) {
-      const a = getOrAddNode(pts[i][0], pts[i][1]);
-      const b = getOrAddNode(pts[i + 1][0], pts[i + 1][1]);
-      const dist = Math.hypot(nodes[b].x - nodes[a].x, nodes[b].z - nodes[a].z);
-      adj.get(a).push({ to: b, dist });
-      adj.get(b).push({ to: a, dist });
-    }
-  }
-
-  return { nodes, adj };
-}
-
-export function createQuestSystem(scene, landmarksApi) {
-  const graph = buildRoadGraph();
-
-  // Build 3D Field Relic pickups
-  const relicGroup = new THREE.Group();
-  const relicGeo = new THREE.OctahedronGeometry(0.95, 0);
-  const relicRingGeo = new THREE.TorusGeometry(1.35, 0.08, 8, 20);
-  const relicMat = new THREE.MeshStandardMaterial({
-    color: 0x62f4e3,
-    emissive: 0x26bfa9,
-    emissiveIntensity: 1.5,
-    roughness: 0.2,
-  });
-  const relics = RELIC_COORDS.map(([rx, rz], idx) => {
-    const g = new THREE.Group();
-    const ry = getSurfaceHeight(rx, rz) + 1.4;
-    g.position.set(rx, ry, rz);
-    const gem = new THREE.Mesh(relicGeo, relicMat);
-    const ring = new THREE.Mesh(relicRingGeo, relicMat);
-    ring.rotation.x = Math.PI / 2;
-    g.add(gem, ring);
-    relicGroup.add(g);
-    return { id: idx, x: rx, y: ry, z: rz, collected: false, mesh: g, gem, ring };
-  });
-  scene.add(relicGroup);
-
-  const discovered = new Set(['outpost']);
-  const litBeacons = new Set();
   const state = {
     discovered,
-    litBeacons,
-    relics,
-    relicCount: 0,
+    beaconsLit,
+    relicsCollected,
     activeTargetId: 'aqueduct',
-    routePoints: [],
-    roadMeters: 0,
-    shortcutMeters: 0,
-    lastRouteKey: '',
-    supplyActive: true,
-    supplyDone: false,
-    supplyTargetId: 'lighthouse',
-    bannerTimer: 0,
-    bannerKicker: '',
-    bannerTitle: '',
-    bannerSub: '',
+    activeRouteMode: 'bridge',
+    unlockedPassages: {
+      fordPylons: false,
+      windSail: false,
+    },
+    finaleTriggered: false,
+    finaleDismissed: false,
+    toast: null,
+    toastTimer: 0,
 
     getCapacityMultiplier() {
-      return 1 + state.relicCount * 0.12;
+      return Number((1 + relicsCollected.size * RELIC_BONUS).toFixed(2));
     },
 
-    getTargetLandmark() {
-      return LANDMARKS.find((l) => l.id === state.activeTargetId) || LANDMARKS[1];
+    getCapacityBonusPct() {
+      return Math.round(relicsCollected.size * RELIC_BONUS * 100);
     },
 
-    setActiveTarget(id) {
+    getSkyDuskFactor() {
+      const n = beaconsLit.size;
+      if (n <= 2) return 0.0;
+      if (n === 3) return 0.85;
+      if (n === 4) return 0.92;
+      return 0.42; // Radiant dawn after 5/5!
+    },
+
+    setTarget(id) {
       if (LANDMARKS.some((l) => l.id === id)) {
         state.activeTargetId = id;
-        state.lastRouteKey = '';
       }
     },
 
     cycleTarget() {
-      const order = LANDMARKS.filter((l) => l.hasBeacon && !litBeacons.has(l.id));
-      const pool = order.length > 0 ? order : LANDMARKS;
-      const curIdx = pool.findIndex((l) => l.id === state.activeTargetId);
-      const next = pool[(curIdx + 1) % pool.length];
-      state.setActiveTarget(next.id);
+      const candidates = LANDMARKS.filter((l) => l.hasBeacon && !beaconsLit.has(l.id));
+      const pool = candidates.length > 0 ? candidates : LANDMARKS;
+      const idx = pool.findIndex((l) => l.id === state.activeTargetId);
+      state.activeTargetId = pool[(idx + 1) % pool.length].id;
+      return getLandmarkById(state.activeTargetId);
     },
 
-    showBanner(kicker, title, sub, duration = 4.2) {
-      state.bannerKicker = kicker;
-      state.bannerTitle = title;
-      state.bannerSub = sub;
-      state.bannerTimer = duration;
+    setRouteMode(mode) {
+      state.activeRouteMode = mode === 'ford' ? 'ford' : 'bridge';
+      return state.activeRouteMode;
     },
 
-    lightBeacon(id, silent = false) {
-      if (litBeacons.has(id)) return false;
-      litBeacons.add(id);
+    toggleRouteMode() {
+      state.activeRouteMode = state.activeRouteMode === 'bridge' ? 'ford' : 'bridge';
+      return state.activeRouteMode;
+    },
+
+    showToast(title, subtitle, duration = 3.8) {
+      state.toast = { title, subtitle };
+      state.toastTimer = duration;
+    },
+
+    refreshUnlocks() {
+      const newlyUnlocked = [];
+      if (beaconsLit.size >= 1 && !state.unlockedPassages.fordPylons) {
+        state.unlockedPassages.fordPylons = true;
+        newlyUnlocked.push('Tidal Ford Lantern Causeway Raised');
+      }
+      if ((beaconsLit.has('windmills') || beaconsLit.size >= 3) && !state.unlockedPassages.windSail) {
+        state.unlockedPassages.windSail = true;
+        newlyUnlocked.push('Wind-Sail Sky-Bridge Unlocked');
+      }
+      return newlyUnlocked;
+    },
+
+    lightBeacon(id) {
+      const lm = getLandmarkById(id);
+      if (!lm || !lm.hasBeacon || beaconsLit.has(id)) return { lit: false, newlyUnlocked: [] };
+      beaconsLit.add(id);
       discovered.add(id);
-      landmarksApi.setBeaconLit(id, true);
-      const lm = LANDMARKS.find((l) => l.id === id);
-      if (!silent && lm) {
-        state.showBanner(
-          'BEACON LIT',
-          lm.name.toUpperCase(),
-          `${litBeacons.size} / 5 Ancient Beacons Restored`
-        );
+      const newlyUnlocked = state.refreshUnlocks();
+
+      if (beaconsLit.size >= 5) {
+        state.finaleTriggered = true;
+        state.showToast('ALL 5 BEACONS LIT', 'Sunwake Valley Restored · Explore Freely', 5.0);
+      } else {
+        const sub = newlyUnlocked.length > 0 ? newlyUnlocked[0] : (lm.unlockText || `${beaconsLit.size}/5 Beacons Relit`);
+        state.showToast(`BEACON LIT (${beaconsLit.size}/5)`, `${lm.shortName} · ${sub}`, 4.5);
+        // Advance active objective to next unlit beacon automatically.
+        const next = LANDMARKS.find((l) => l.hasBeacon && !beaconsLit.has(l.id));
+        if (next) state.activeTargetId = next.id;
       }
-      if (state.activeTargetId === id) {
-        const nextUnlit = LANDMARKS.find((l) => l.hasBeacon && !litBeacons.has(l.id));
-        if (nextUnlit) state.activeTargetId = nextUnlit.id;
-      }
-      state.lastRouteKey = '';
+      return { lit: true, newlyUnlocked, landmark: lm };
+    },
+
+    collectRelic(id) {
+      if (relicsCollected.has(id)) return false;
+      const r = RELICS.find((item) => item.id === id);
+      if (!r) return false;
+      relicsCollected.add(id);
+      const pct = state.getCapacityBonusPct();
+      state.showToast(`RELIC FOUND (${relicsCollected.size}/8)`, `${r.name} · +12% Stamina & Solar (Total +${pct}%)`, 3.6);
       return true;
     },
 
-    computeRoute(fromX, fromZ, targetId = state.activeTargetId) {
-      const target = LANDMARKS.find((l) => l.id === targetId);
-      if (!target) return [];
-
-      let startNode = 0;
-      let startBest = Infinity;
-      let endNode = 0;
-      let endBest = Infinity;
-
-      for (let i = 0; i < graph.nodes.length; i++) {
-        const n = graph.nodes[i];
-        const ds = Math.hypot(n.x - fromX, n.z - fromZ);
-        if (ds < startBest) {
-          startBest = ds;
-          startNode = i;
-        }
-        const de = Math.hypot(n.x - target.x, n.z - target.z);
-        if (de < endBest) {
-          endBest = de;
-          endNode = i;
+    checkProximity(x, z, onDiscover, onRelic) {
+      // Landmark discovery
+      for (const lm of LANDMARKS) {
+        if (discovered.has(lm.id)) continue;
+        const tgt = getLandmarkTargetPos(lm);
+        const dCenter = Math.hypot(x - lm.x, z - lm.z);
+        const dBeacon = Math.hypot(x - tgt.x, z - tgt.z);
+        if (dCenter < lm.radius || dBeacon < 14) {
+          discovered.add(lm.id);
+          state.showToast(`DISCOVERED (${discovered.size}/6)`, lm.name, 3.2);
+          if (onDiscover) onDiscover(lm);
         }
       }
-
-      const dist = new Array(graph.nodes.length).fill(Infinity);
-      const prev = new Array(graph.nodes.length).fill(-1);
-      const visited = new Array(graph.nodes.length).fill(false);
-      dist[startNode] = 0;
-
-      for (let step = 0; step < graph.nodes.length; step++) {
-        let u = -1;
-        for (let i = 0; i < graph.nodes.length; i++) {
-          if (!visited[i] && (u === -1 || dist[i] < dist[u])) u = i;
-        }
-        if (u === -1 || dist[u] === Infinity || u === endNode) break;
-        visited[u] = true;
-        for (const edge of graph.adj.get(u)) {
-          const alt = dist[u] + edge.dist;
-          if (alt < dist[edge.to]) {
-            dist[edge.to] = alt;
-            prev[edge.to] = u;
-          }
+      // Relic collection
+      for (const r of RELICS) {
+        if (relicsCollected.has(r.id)) continue;
+        if (Math.hypot(x - r.x, z - r.z) < 4.5) {
+          if (state.collectRelic(r.id) && onRelic) onRelic(r);
         }
       }
-
-      const pathNodes = [];
-      let cur = endNode;
-      while (cur !== -1) {
-        pathNodes.push(graph.nodes[cur]);
-        if (cur === startNode) break;
-        cur = prev[cur];
-      }
-      pathNodes.reverse();
-
-      const raw = [[fromX, fromZ], ...pathNodes.map((n) => [n.x, n.z]), [target.x, target.z]];
-      let totalRoad = 0;
-      for (let i = 0; i < raw.length - 1; i++) {
-        totalRoad += Math.hypot(raw[i + 1][0] - raw[i][0], raw[i + 1][1] - raw[i][1]);
-      }
-      state.roadMeters = Math.round(totalRoad);
-      state.shortcutMeters = Math.round(Math.hypot(target.x - fromX, target.z - fromZ));
-
-      const dense = [];
-      for (let i = 0; i < raw.length - 1; i++) {
-        const [ax, az] = raw[i];
-        const [bx, bz] = raw[i + 1];
-        const segLen = Math.hypot(bx - ax, bz - az);
-        if (segLen < 2) continue;
-        const count = Math.max(1, Math.floor(segLen / 18));
-        for (let s = 0; s < count; s++) {
-          const t = s / count;
-          dense.push([ax + (bx - ax) * t, az + (bz - az) * t]);
-        }
-      }
-      dense.push([target.x, target.z]);
-      state.routePoints = dense;
-      return dense;
     },
 
-    findNearestBeacon(px, pz) {
-      for (const b of landmarksApi.beacons) {
-        if (!b.lit && Math.hypot(px - b.x, pz - b.z) < 9.5) {
-          return b;
-        }
+    getNearbyUnlitBeacon(x, z, maxDist = 11.5) {
+      for (const lm of LANDMARKS) {
+        if (!lm.hasBeacon || beaconsLit.has(lm.id)) continue;
+        const tgt = getLandmarkTargetPos(lm);
+        const d = Math.hypot(x - tgt.x, z - tgt.z);
+        if (d <= maxDist) return { landmark: lm, dist: d, x: tgt.x, z: tgt.z };
       }
       return null;
     },
 
-    update(dt, time, px, pz, onFoot, input, audio) {
-      if (state.bannerTimer > 0) {
-        state.bannerTimer = Math.max(0, state.bannerTimer - dt);
-      }
+    getActiveRoute(x, z) {
+      return computeRouteComparison(x, z, state.activeTargetId, state.activeRouteMode, state.unlockedPassages, relicsCollected);
+    },
 
-      for (const lm of LANDMARKS) {
-        if (!discovered.has(lm.id) && Math.hypot(px - lm.x, pz - lm.z) < lm.radius + 18) {
-          discovered.add(lm.id);
-          audio?.playDiscover();
-          if (state.supplyActive && !state.supplyDone && lm.id === state.supplyTargetId) {
-            state.supplyDone = true;
-            state.showBanner('SUPPLIES DELIVERED', lm.name.toUpperCase(), 'Harbor Beacon Resupplied · +Solar Cell');
-          } else {
-            state.showBanner('LANDMARK DISCOVERED', lm.name.toUpperCase(), lm.desc);
+    getActiveTargetPos() {
+      return getLandmarkTargetPos(getLandmarkById(state.activeTargetId));
+    },
+
+    updateToast(dt) {
+      if (state.toastTimer > 0) {
+        state.toastTimer -= dt;
+        if (state.toastTimer <= 0) state.toast = null;
+      }
+    },
+
+    serialize(playerPos, roverPos, roverYaw) {
+      return {
+        discovered: Array.from(discovered),
+        beaconsLit: Array.from(beaconsLit),
+        relicsCollected: Array.from(relicsCollected),
+        activeTargetId: state.activeTargetId,
+        activeRouteMode: state.activeRouteMode,
+        unlockedPassages: { ...state.unlockedPassages },
+        finaleTriggered: state.finaleTriggered,
+        finaleDismissed: state.finaleDismissed,
+        playerPos: playerPos ? [playerPos.x, playerPos.z] : null,
+        roverPos: roverPos ? [roverPos.x, roverPos.z, roverYaw] : null,
+      };
+    },
+
+    hydrate(data) {
+      if (!data || typeof data !== 'object') return;
+      discovered.clear();
+      discovered.add('waystation');
+      if (Array.isArray(data.discovered)) {
+        for (const id of data.discovered) {
+          if (typeof id === 'string' && VALID_LANDMARK_IDS.has(id)) discovered.add(id);
+        }
+      }
+      beaconsLit.clear();
+      if (Array.isArray(data.beaconsLit)) {
+        for (const id of data.beaconsLit) {
+          if (typeof id === 'string' && VALID_BEACON_IDS.has(id)) {
+            beaconsLit.add(id);
+            discovered.add(id);
           }
         }
       }
-
-      for (const r of relics) {
-        if (r.collected) continue;
-        r.gem.rotation.y = time * 1.8 + r.id;
-        r.ring.rotation.z = time * 1.2;
-        r.mesh.position.y = r.y + Math.sin(time * 2.5 + r.id) * 0.25;
-        if (Math.hypot(px - r.x, pz - r.z) < 4.5) {
-          r.collected = true;
-          r.mesh.visible = false;
-          state.relicCount++;
-          audio?.playChime();
-          state.showBanner(
-            'RELIC COLLECTED',
-            `VALLEY RELIC #${r.id + 1}`,
-            `${state.relicCount} / 8 Found · +12% Stamina & Solar Boost`,
-            3.0
-          );
+      relicsCollected.clear();
+      if (Array.isArray(data.relicsCollected)) {
+        for (const id of data.relicsCollected) {
+          if (typeof id === 'string' && VALID_RELIC_IDS.has(id)) relicsCollected.add(id);
         }
       }
-
-      const key = `${Math.round(px / 18)},${Math.round(pz / 18)}:${state.activeTargetId}`;
-      if (key !== state.lastRouteKey) {
-        state.lastRouteKey = key;
-        state.computeRoute(px, pz, state.activeTargetId);
+      if (typeof data.activeTargetId === 'string' && VALID_LANDMARK_IDS.has(data.activeTargetId)) {
+        state.activeTargetId = data.activeTargetId;
+      } else {
+        const next = LANDMARKS.find((l) => l.hasBeacon && !beaconsLit.has(l.id));
+        state.activeTargetId = next ? next.id : 'aqueduct';
       }
-
-      const nearBeacon = onFoot ? state.findNearestBeacon(px, pz) : null;
-      if (nearBeacon && input.consumePress('KeyF')) {
-        state.lightBeacon(nearBeacon.id);
-        audio?.playBeaconLit();
-        return { event: 'beacon_lit', beacon: nearBeacon };
+      if (data.activeRouteMode === 'ford' || data.activeRouteMode === 'bridge') {
+        state.activeRouteMode = data.activeRouteMode;
       }
-
-      return { event: null, nearBeacon };
+      // Always derive passage unlocks & finale strictly from validated beacon count (never trust forged flags!).
+      state.unlockedPassages.fordPylons = beaconsLit.size >= 1;
+      state.unlockedPassages.windSail = beaconsLit.has('windmills') || beaconsLit.size >= 3;
+      state.finaleTriggered = beaconsLit.size >= 5;
+      state.finaleDismissed = data.finaleDismissed === true && state.finaleTriggered;
     },
   };
 

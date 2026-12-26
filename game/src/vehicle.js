@@ -1,305 +1,345 @@
 import * as THREE from 'three';
-import { ROVER_PHYSICS, WATER_LEVEL, WORLD_HALF } from './config.js';
-import { getSurfaceHeight, terrainNormal } from './terrain.js';
+import { WORLD_RADIUS, WATER_LEVEL, AQUEDUCT_X_MIN, AQUEDUCT_X_MAX, AQUEDUCT_Z, AQUEDUCT_HALF_W } from './config.js';
+import { getSurfaceHeight } from './terrain.js';
 
-export function createVehicle(scene) {
+function createSolarPanelTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#0c2542';
+  ctx.fillRect(0, 0, 256, 128);
+  ctx.strokeStyle = '#3b82b5';
+  ctx.lineWidth = 3;
+  for (let x = 0; x <= 256; x += 32) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, 128);
+    ctx.stroke();
+  }
+  for (let y = 0; y <= 128; y += 32) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(256, y);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = '#b8c6d0';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(3, 3, 250, 122);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function buildRoverModel() {
   const root = new THREE.Group();
-  const bodyRig = new THREE.Group();
-  root.add(bodyRig);
+  const body = new THREE.Group();
+  root.add(body);
 
-  const orangeMat = new THREE.MeshStandardMaterial({ color: 0xe26e44, roughness: 0.42, metalness: 0.18 });
-  const creamMat = new THREE.MeshStandardMaterial({ color: 0xf2e8d4, roughness: 0.52 });
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x2c323b, roughness: 0.6, metalness: 0.45 });
-
-  // Photovoltaic solar-grid roof texture
-  const solarCanvas = document.createElement('canvas');
-  solarCanvas.width = 128;
-  solarCanvas.height = 128;
-  const sctx = solarCanvas.getContext('2d');
-  sctx.fillStyle = '#184b86';
-  sctx.fillRect(0, 0, 128, 128);
-  sctx.strokeStyle = '#6fe3f2';
-  sctx.lineWidth = 3;
-  for (let g = 16; g < 128; g += 32) {
-    sctx.beginPath();
-    sctx.moveTo(g, 0);
-    sctx.lineTo(g, 128);
-    sctx.moveTo(0, g);
-    sctx.lineTo(128, g);
-    sctx.stroke();
-  }
-  sctx.strokeStyle = '#c8eef7';
-  sctx.lineWidth = 4;
-  sctx.strokeRect(4, 4, 120, 120);
-  const solarTex = new THREE.CanvasTexture(solarCanvas);
+  const terraMat = new THREE.MeshStandardMaterial({ color: 0xe06d38, roughness: 0.42, metalness: 0.16 });
+  const creamMat = new THREE.MeshStandardMaterial({ color: 0xf4ead4, roughness: 0.56, metalness: 0.08 });
+  const tealMat = new THREE.MeshStandardMaterial({ color: 0x1d5f72, roughness: 0.48, metalness: 0.25 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x262d36, roughness: 0.78, metalness: 0.2 });
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x1f2226, roughness: 0.92 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0xdca54b, roughness: 0.35, metalness: 0.65 });
+  const headMat = new THREE.MeshBasicMaterial({ color: 0xfff0b2 });
+  const tailMat = new THREE.MeshBasicMaterial({ color: 0xff5a42 });
   const solarMat = new THREE.MeshStandardMaterial({
-    map: solarTex,
-    roughness: 0.22,
-    metalness: 0.55,
-    emissive: 0x164a7a,
-    emissiveIntensity: 0.35,
+    map: createSolarPanelTexture(),
+    roughness: 0.64,
+    metalness: 0.18,
   });
-  const cyanMat = new THREE.MeshStandardMaterial({
-    color: 0x56f0e0,
-    emissive: 0x27cbbd,
-    emissiveIntensity: 1.5,
-  });
-  const tireMat = new THREE.MeshStandardMaterial({ color: 0x222428, roughness: 0.9 });
-  const rimMat = new THREE.MeshStandardMaterial({ color: 0xd0c6b4, roughness: 0.4, metalness: 0.5 });
-  const headMat = new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffd277, emissiveIntensity: 1.9 });
-  const tailMat = new THREE.MeshStandardMaterial({ color: 0xff4c3b, emissive: 0xff3b29, emissiveIntensity: 1.4 });
 
-  // Lower chassis tub & hood
-  const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.56, 3.45), creamMat);
-  chassis.position.set(0, 0.85, 0);
-  chassis.castShadow = true;
-  chassis.receiveShadow = true;
-  bodyRig.add(chassis);
+  // Lower armored chassis skid
+  const skid = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.42, 4.45), darkMat);
+  skid.position.set(0, 0.68, 0);
+  skid.castShadow = true;
+  body.add(skid);
 
-  const nose = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.44, 1.15), orangeMat);
-  nose.position.set(0, 1.06, 1.12);
-  nose.castShadow = true;
-  bodyRig.add(nose);
+  // Main painted terracotta body tub
+  const lowerHull = new THREE.Mesh(new THREE.BoxGeometry(2.42, 0.72, 4.3), terraMat);
+  lowerHull.position.set(0, 1.08, 0.05);
+  lowerHull.castShadow = true;
+  lowerHull.receiveShadow = true;
+  body.add(lowerHull);
 
-  const sideStripeL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.34, 2.2), orangeMat);
-  sideStripeL.position.set(-0.98, 0.96, -0.35);
-  const sideStripeR = sideStripeL.clone();
-  sideStripeR.position.x = 0.98;
-  bodyRig.add(sideStripeL, sideStripeR);
+  // Cream side trim panels for crisp silhouette read in rear-3/4 & side shots!
+  for (const s of [-1, 1]) {
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.32, 3.6), creamMat);
+    stripe.position.set(s * 1.22, 1.12, 0.0);
+    body.add(stripe);
 
-  // Bumper & Headlights
-  const bumper = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.24, 0.24), frameMat);
-  bumper.position.set(0, 0.72, 1.8);
-  bodyRig.add(bumper);
+    const fenderF = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.22, 1.25), tealMat);
+    fenderF.position.set(s * 1.26, 1.24, 1.45);
+    body.add(fenderF);
 
-  for (const sx of [-0.68, 0.68]) {
-    const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.12, 10), headMat);
-    hl.rotation.x = Math.PI / 2;
-    hl.position.set(sx, 1.06, 1.72);
-    bodyRig.add(hl);
-
-    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.1), tailMat);
-    tl.position.set(sx, 1.02, -1.73);
-    bodyRig.add(tl);
+    const fenderR = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.22, 1.25), tealMat);
+    fenderR.position.set(s * 1.26, 1.24, -1.42);
+    body.add(fenderR);
   }
 
-  // Roll cage & Solar Canopy Roof
-  const postPositions = [
-    [-0.86, 1.56, 0.65],
-    [0.86, 1.56, 0.65],
-    [-0.86, 1.56, -1.1],
-    [0.86, 1.56, -1.1],
-  ];
-  for (const [px, py, pz] of postPositions) {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.15, 6), frameMat);
-    post.position.set(px, py, pz);
-    post.castShadow = true;
-    bodyRig.add(post);
+  // Hood slope & front grille bumper
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(2.12, 0.34, 1.45), creamMat);
+  hood.position.set(0, 1.48, 1.38);
+  hood.rotation.x = 0.09;
+  hood.castShadow = true;
+  body.add(hood);
+
+  const bumperF = new THREE.Mesh(new THREE.BoxGeometry(2.48, 0.28, 0.36), darkMat);
+  bumperF.position.set(0, 0.85, 2.28);
+  body.add(bumperF);
+
+  const bumperR = new THREE.Mesh(new THREE.BoxGeometry(2.48, 0.26, 0.32), darkMat);
+  bumperR.position.set(0, 0.88, -2.22);
+  body.add(bumperR);
+
+  // Open-top cockpit seats & windshield frame
+  const seatBack = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.72, 0.32), darkMat);
+  seatBack.position.set(0, 1.72, -0.35);
+  body.add(seatBack);
+  const rearCargo = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.42, 1.1), tealMat);
+  rearCargo.position.set(0, 1.54, -1.42);
+  body.add(rearCargo);
+
+  // Rollbar cage supporting photovoltaic solar canopy roof
+  const pillarGeo = new THREE.CylinderGeometry(0.065, 0.075, 1.28, 8);
+  for (const [px, pz, tilt] of [
+    [-0.92, 0.65, -0.18],
+    [0.92, 0.65, -0.18],
+    [-0.92, -0.95, 0.08],
+    [0.92, -0.95, 0.08],
+  ]) {
+    const p = new THREE.Mesh(pillarGeo, darkMat);
+    p.position.set(px, 2.02, pz);
+    p.rotation.x = tilt;
+    p.castShadow = true;
+    body.add(p);
   }
-  const roofFrame = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.1, 1.95), frameMat);
-  roofFrame.position.set(0, 2.12, -0.22);
+
+  // Signature tilted Solar Canopy Roof
+  const roofFrame = new THREE.Mesh(new THREE.BoxGeometry(2.16, 0.12, 2.15), creamMat);
+  roofFrame.position.set(0, 2.66, -0.12);
   roofFrame.castShadow = true;
-  bodyRig.add(roofFrame);
+  const solarPanel = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.08, 1.92), solarMat);
+  solarPanel.position.set(0, 2.74, -0.12);
+  body.add(roofFrame, solarPanel);
 
-  const solarPanel = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.09, 1.8), solarMat);
-  solarPanel.position.set(0, 2.19, -0.22);
-  bodyRig.add(solarPanel);
-
-  // Roof expedition light bar & rear dual cyan solar canisters
-  for (const lx of [-0.55, 0, 0.55]) {
-    const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.14, 8), headMat);
-    pod.rotation.x = Math.PI / 2;
-    pod.position.set(lx, 2.26, 0.72);
-    bodyRig.add(pod);
-  }
-  for (const cx of [-0.62, 0.62]) {
-    const cell = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.62, 8), cyanMat);
-    cell.position.set(cx, 1.38, -1.56);
-    bodyRig.add(cell);
-  }
-
-  // Seats & Steering Wheel
-  const seatL = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.66, 0.56), frameMat);
-  seatL.position.set(-0.42, 1.32, -0.28);
-  const seatR = seatL.clone();
-  seatR.position.x = 0.42;
-  bodyRig.add(seatL, seatR);
-
-  // Driver figure visible only when occupied
-  const driverGroup = new THREE.Group();
-  driverGroup.position.set(-0.42, 1.28, -0.18);
-  const drvBody = new THREE.Mesh(
-    new THREE.BoxGeometry(0.52, 0.62, 0.34),
-    new THREE.MeshStandardMaterial({ color: 0x2f8c8a, roughness: 0.72 })
-  );
-  drvBody.position.set(0, 0.25, 0);
-  const drvHead = new THREE.Mesh(
-    new THREE.BoxGeometry(0.34, 0.34, 0.34),
-    new THREE.MeshStandardMaterial({ color: 0xe2b38c, roughness: 0.75 })
-  );
-  drvHead.position.set(0, 0.72, 0);
-  const drvHat = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.4, 0.42, 0.06, 10),
-    new THREE.MeshStandardMaterial({ color: 0xe6d3ae, roughness: 0.8 })
-  );
-  drvHat.position.set(0, 0.9, 0);
-  driverGroup.add(drvBody, drvHead, drvHat);
-  driverGroup.visible = false;
-  bodyRig.add(driverGroup);
-
-  // Rear spare tire
-  const spare = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.32, 12), tireMat);
+  // Spare tire mounted cleanly on rear-right rack (gives distinctive rear-3/4 silhouette!)
+  const spare = new THREE.Group();
+  spare.position.set(0.0, 1.48, -2.28);
   spare.rotation.x = Math.PI / 2;
-  spare.position.set(0, 1.28, -1.78);
-  bodyRig.add(spare);
+  const spTire = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.19, 10, 18), tireMat);
+  const spRim = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.24, 10), rimMat);
+  spRim.rotation.x = Math.PI / 2;
+  spare.add(spTire, spRim);
+  body.add(spare);
 
-  // 4 Articulated Wheels
-  const wheelGeo = new THREE.CylinderGeometry(ROVER_PHYSICS.wheelRadius, ROVER_PHYSICS.wheelRadius, 0.38, 14);
-  wheelGeo.rotateZ(Math.PI / 2);
-  const hubGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.42, 8);
-  hubGeo.rotateZ(Math.PI / 2);
-
-  function makeWheel(x, z) {
-    const pivot = new THREE.Group();
-    pivot.position.set(x, ROVER_PHYSICS.wheelRadius, z);
-    const spin = new THREE.Group();
-    const tire = new THREE.Mesh(wheelGeo, tireMat);
-    tire.castShadow = true;
-    const hub = new THREE.Mesh(hubGeo, rimMat);
-    spin.add(tire, hub);
-    pivot.add(spin);
-    root.add(pivot);
-    return { pivot, spin };
+  // Headlights & crisp rear tail bars
+  for (const s of [-1, 1]) {
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.2, 0.1), headMat);
+    hl.position.set(s * 0.78, 1.25, 2.24);
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.16, 0.1), tailMat);
+    tl.position.set(s * 0.82, 1.24, -2.14);
+    body.add(hl, tl);
   }
 
-  const wheelFL = makeWheel(-1.06, 1.15);
-  const wheelFR = makeWheel(1.06, 1.15);
-  const wheelRL = makeWheel(-1.06, -1.15);
-  const wheelRR = makeWheel(1.06, -1.15);
+  // Four chunky articulated wheels
+  const wheels = [];
+  const wheelPivots = [];
+  const wheelDefs = [
+    { x: -1.32, z: 1.45, front: true },
+    { x: 1.32, z: 1.45, front: true },
+    { x: -1.32, z: -1.42, front: false },
+    { x: 1.32, z: -1.42, front: false },
+  ];
+  for (const wd of wheelDefs) {
+    const pivot = new THREE.Group();
+    pivot.position.set(wd.x, 0.62, wd.z);
+    const spinGroup = new THREE.Group();
+    const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.52, 16), tireMat);
+    tire.rotation.z = Math.PI / 2;
+    tire.castShadow = true;
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.55, 10), rimMat);
+    rim.rotation.z = Math.PI / 2;
+    spinGroup.add(tire, rim);
+    pivot.add(spinGroup);
+    root.add(pivot);
+    wheels.push(spinGroup);
+    if (wd.front) wheelPivots.push(pivot);
+  }
 
-  scene.add(root);
+  // Soft radial contact shadow decal beneath chassis & tires for solid grounding!
+  const shCanvas = document.createElement('canvas');
+  shCanvas.width = 128; shCanvas.height = 128;
+  const shCtx = shCanvas.getContext('2d');
+  const grad = shCtx.createRadialGradient(64, 64, 12, 64, 64, 60);
+  grad.addColorStop(0, 'rgba(16, 22, 16, 0.6)');
+  grad.addColorStop(0.65, 'rgba(16, 22, 16, 0.28)');
+  grad.addColorStop(1, 'rgba(16, 22, 16, 0.0)');
+  shCtx.fillStyle = grad; shCtx.fillRect(0, 0, 128, 128);
+  const shTex = new THREE.CanvasTexture(shCanvas);
+  const shMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.8, 5.8),
+    new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
+  );
+  shMesh.rotation.x = -Math.PI / 2;
+  shMesh.position.y = 0.04;
+  root.add(shMesh);
 
-  const upVec = new THREE.Vector3(0, 1, 0);
-  const targetQuat = new THREE.Quaternion();
-  const yawQuat = new THREE.Quaternion();
-  const slopeQuat = new THREE.Quaternion();
+  return { root, body, wheels, wheelPivots };
+}
+
+export function createVehicle(scene, startX, startZ, startYaw = 2.0) {
+  const model = buildRoverModel();
+  const y0 = getSurfaceHeight(startX, startZ);
+  model.root.position.set(startX, y0, startZ);
+  model.root.rotation.y = startYaw;
+  scene.add(model.root);
 
   const state = {
-    mesh: root,
-    pos: new THREE.Vector3(-348, getSurfaceHeight(-348, 304), 304),
-    yaw: 2.15,
+    mesh: model.root,
+    pos: new THREE.Vector3(startX, y0, startZ),
+    lastSafePos: new THREE.Vector3(startX, y0, startZ),
+    yaw: startYaw,
     speed: 0,
-    steerAngle: 0,
-    boost: ROVER_PHYSICS.maxBoost,
-    boosting: false,
-    occupied: false,
-    wheelRoll: 0,
+    steer: 0,
+    boost: 100,
+    maxBoost: 100,
+    boostRegen: 22,
+    windBoostTimer: 0,
+    driving: false,
 
-    setPose(x, z, yaw) {
-      state.pos.set(x, getSurfaceHeight(x, z), z);
+    setTransform(x, z, yaw = state.yaw, unlockedPassages = {}) {
+      const y = getSurfaceHeight(x, z, unlockedPassages);
+      state.pos.set(x, y, z);
+      if (y >= WATER_LEVEL + 0.25) state.lastSafePos.set(x, y, z);
       state.yaw = yaw;
       state.speed = 0;
-      state.steerAngle = 0;
-      root.position.copy(state.pos);
-      const n = terrainNormal(x, z);
-      slopeQuat.setFromUnitVectors(upVec, n);
-      yawQuat.setFromAxisAngle(upVec, yaw);
-      root.quaternion.copy(slopeQuat).multiply(yawQuat);
+      model.root.position.copy(state.pos);
+      model.root.rotation.y = yaw;
+      state.alignToTerrain(unlockedPassages);
     },
 
-    setOccupied(val) {
-      state.occupied = val;
-      driverGroup.visible = val;
+    applyWindBoost(boostSpeed = 18) {
+      state.windBoostTimer = 2.4;
+      state.boost = state.maxBoost;
+      state.speed = Math.max(state.speed + boostSpeed * 0.55, 36);
     },
 
-    update(dt, input) {
-      if (state.occupied) {
-        let throttle = 0;
-        let steer = 0;
-        if (input.isDown('KeyW') || input.isDown('ArrowUp')) throttle += 1;
-        if (input.isDown('KeyS') || input.isDown('ArrowDown')) throttle -= 1;
-        if (input.isDown('KeyA') || input.isDown('ArrowLeft')) steer += 1;
-        if (input.isDown('KeyD') || input.isDown('ArrowRight')) steer -= 1;
+    alignToTerrain(unlockedPassages = {}) {
+      const fx = Math.sin(state.yaw);
+      const fz = Math.cos(state.yaw);
+      const rx = -Math.cos(state.yaw);
+      const rz = Math.sin(state.yaw);
+      const hF = getSurfaceHeight(state.pos.x + fx * 1.6, state.pos.z + fz * 1.6, unlockedPassages);
+      const hB = getSurfaceHeight(state.pos.x - fx * 1.6, state.pos.z - fz * 1.6, unlockedPassages);
+      const hR = getSurfaceHeight(state.pos.x + rx * 1.2, state.pos.z + rz * 1.2, unlockedPassages);
+      const hL = getSurfaceHeight(state.pos.x - rx * 1.2, state.pos.z - rz * 1.2, unlockedPassages);
+      const pitch = Math.atan2(hB - hF, 3.2);
+      const roll = Math.atan2(hL - hR, 2.4);
+      model.body.rotation.x = Math.max(-0.35, Math.min(0.35, pitch));
+      model.body.rotation.z = Math.max(-0.3, Math.min(0.3, roll));
+    },
 
-        const wantBoost = (input.isDown('ShiftLeft') || input.isDown('ShiftRight')) && throttle > 0 && state.boost > 5;
-        state.boosting = wantBoost;
-        if (wantBoost) {
-          state.boost = Math.max(0, state.boost - ROVER_PHYSICS.boostDrain * dt);
-        } else {
-          state.boost = Math.min(ROVER_PHYSICS.maxBoost, state.boost + ROVER_PHYSICS.boostRegen * dt);
-        }
+    update(dt, input, capacityMultiplier = 1.0, unlockedPassages = {}) {
+      // Relic +12% capacity & regen scaling wired into Solar Rover boost!
+      const prevMax = state.maxBoost;
+      state.maxBoost = Math.round(100 * capacityMultiplier);
+      state.boostRegen = 22 * capacityMultiplier;
+      if (state.maxBoost > prevMax) {
+        state.boost = Math.min(state.maxBoost, state.boost + (state.maxBoost - prevMax));
+      }
 
-        const topSpeed = wantBoost ? ROVER_PHYSICS.boostSpeed : ROVER_PHYSICS.maxSpeed;
-        const handbrake = input.isDown('Space');
+      if (state.windBoostTimer > 0) state.windBoostTimer = Math.max(0, state.windBoostTimer - dt);
 
-        if (handbrake) {
-          state.speed *= Math.max(0, 1 - dt * 6);
-        } else if (throttle > 0) {
-          state.speed = Math.min(topSpeed, state.speed + ROVER_PHYSICS.accel * (wantBoost ? 1.55 : 1) * dt);
-        } else if (throttle < 0) {
-          if (state.speed > 0) {
-            state.speed = Math.max(0, state.speed - ROVER_PHYSICS.brake * dt);
-          } else {
-            state.speed = Math.max(-ROVER_PHYSICS.reverseSpeed, state.speed - ROVER_PHYSICS.accel * 0.7 * dt);
-          }
-        } else {
-          const drop = ROVER_PHYSICS.drag * dt;
-          if (Math.abs(state.speed) <= drop) state.speed = 0;
-          else state.speed -= Math.sign(state.speed) * drop;
-        }
+      if (!state.driving) {
+        state.speed *= Math.exp(-6 * dt);
+        state.boost = Math.min(state.maxBoost, state.boost + state.boostRegen * dt);
+        model.root.position.copy(state.pos);
+        model.root.rotation.y = state.yaw;
+        return;
+      }
 
-        const targetSteer = steer * 0.44;
-        state.steerAngle += (targetSteer - state.steerAngle) * Math.min(1, dt * 10);
+      const throttle = (input.isDown('KeyW') || input.isDown('ArrowUp') ? 1 : 0)
+        - (input.isDown('KeyS') || input.isDown('ArrowDown') ? 1 : 0);
+      // Left (A) = +steer (CCW yaw), Right (D) = -steer (CW yaw).
+      const steerInput = (input.isDown('KeyA') || input.isDown('ArrowLeft') ? 1 : 0)
+        - (input.isDown('KeyD') || input.isDown('ArrowRight') ? 1 : 0);
+      const handbrake = input.isDown('Space');
+      const wantsBoost = (input.isDown('ShiftLeft') || input.isDown('ShiftRight')) && throttle > 0 && state.boost > 2;
 
-        const speedFactor = Math.min(1, Math.abs(state.speed) / 8);
-        const dirSign = state.speed >= -0.2 ? 1 : -1;
-        state.yaw += steer * ROVER_PHYSICS.steerRate * speedFactor * dirSign * dt * (handbrake ? 1.35 : 1);
+      if (wantsBoost) {
+        state.boost = Math.max(0, state.boost - 32 * dt);
       } else {
-        state.boosting = false;
-        state.boost = Math.min(ROVER_PHYSICS.maxBoost, state.boost + ROVER_PHYSICS.boostRegen * dt);
-        state.speed *= Math.max(0, 1 - dt * 4.5);
-        if (Math.abs(state.speed) < 0.05) state.speed = 0;
-        state.steerAngle *= 0.9;
+        state.boost = Math.min(state.maxBoost, state.boost + state.boostRegen * dt);
       }
 
-      if (Math.abs(state.speed) > 0.02) {
-        const fwdX = Math.sin(state.yaw);
-        const fwdZ = Math.cos(state.yaw);
-        const nextX = Math.max(-WORLD_HALF + 65, Math.min(WORLD_HALF - 65, state.pos.x + fwdX * state.speed * dt));
-        const nextZ = Math.max(-WORLD_HALF + 65, Math.min(WORLD_HALF - 65, state.pos.z + fwdZ * state.speed * dt));
-        const nextSurf = getSurfaceHeight(nextX, nextZ);
+      const windBonus = state.windBoostTimer > 0 ? 14 : 0;
+      const maxSpeed = (wantsBoost ? 46 : 32) + windBonus;
+      if (handbrake) {
+        state.speed *= Math.exp(-7.5 * dt);
+      } else if (throttle > 0) {
+        state.speed += (wantsBoost ? 38 : 26) * dt;
+      } else if (throttle < 0) {
+        state.speed -= 28 * dt;
+      } else {
+        state.speed *= Math.exp(-2.6 * dt);
+      }
+      state.speed = Math.max(-14, Math.min(maxSpeed, state.speed));
 
-        if (nextSurf < WATER_LEVEL - 1.0) {
-          state.speed *= -0.25;
-        } else {
-          state.pos.x = nextX;
-          state.pos.z = nextZ;
-        }
+      state.steer += (steerInput - state.steer) * Math.min(1, 10 * dt);
+      const speedFactor = Math.min(1, Math.abs(state.speed) / 8);
+      const dirSign = state.speed >= -0.1 ? 1 : -1;
+      state.yaw += state.steer * 1.65 * speedFactor * dirSign * dt;
+
+      let nx = state.pos.x + Math.sin(state.yaw) * state.speed * dt;
+      let nz = state.pos.z + Math.cos(state.yaw) * state.speed * dt;
+
+      const rad = Math.hypot(nx, nz);
+      if (rad > WORLD_RADIUS - 12) {
+        const s = (WORLD_RADIUS - 12) / rad;
+        nx *= s;
+        nz *= s;
+        state.speed *= 0.4;
       }
 
-      const surfY = getSurfaceHeight(state.pos.x, state.pos.z);
-      state.pos.y += (surfY - state.pos.y) * Math.min(1, dt * 18);
-      root.position.copy(state.pos);
-
-      const n = terrainNormal(state.pos.x, state.pos.z);
-      slopeQuat.setFromUnitVectors(upVec, n);
-      yawQuat.setFromAxisAngle(upVec, state.yaw);
-      targetQuat.copy(slopeQuat).multiply(yawQuat);
-      root.quaternion.slerp(targetQuat, Math.min(1, dt * 10));
-
-      // Suspension body lean & wheel spin
-      bodyRig.rotation.z = -state.steerAngle * Math.min(1, Math.abs(state.speed) / 22) * 0.16;
-      bodyRig.rotation.x = state.boosting ? -0.045 : 0;
-
-      state.wheelRoll += (state.speed * dt) / ROVER_PHYSICS.wheelRadius;
-      wheelFL.pivot.rotation.y = state.steerAngle;
-      wheelFR.pivot.rotation.y = state.steerAngle;
-      for (const w of [wheelFL, wheelFR, wheelRL, wheelRR]) {
-        w.spin.rotation.x = state.wheelRoll;
+      // Gentle parapet guardrail on Aqueduct deck so high-speed driving stays on bridge!
+      const onAqueductNow =
+        state.pos.x >= AQUEDUCT_X_MIN - 1.5 &&
+        state.pos.x <= AQUEDUCT_X_MAX + 1.5 &&
+        Math.abs(state.pos.z - AQUEDUCT_Z) <= AQUEDUCT_HALF_W + 0.3;
+      if (onAqueductNow && nx >= AQUEDUCT_X_MIN - 1 && nx <= AQUEDUCT_X_MAX + 1) {
+        nz = Math.max(AQUEDUCT_Z - AQUEDUCT_HALF_W + 1.05, Math.min(AQUEDUCT_Z + AQUEDUCT_HALF_W - 1.05, nz));
       }
+
+      // Prevent driving into deep river water.
+      const nextY = getSurfaceHeight(nx, nz, unlockedPassages);
+      if (nextY < WATER_LEVEL - 0.3) {
+        nx = state.pos.x;
+        nz = state.pos.z;
+        state.speed *= -0.25;
+      }
+
+      state.pos.x = nx;
+      state.pos.z = nz;
+      state.pos.y = getSurfaceHeight(nx, nz, unlockedPassages);
+      if (state.pos.y < WATER_LEVEL - 0.15) {
+        state.pos.copy(state.lastSafePos);
+        state.speed = 0;
+      } else if (state.pos.y >= WATER_LEVEL + 0.25) {
+        state.lastSafePos.copy(state.pos);
+      }
+
+      model.root.position.copy(state.pos);
+      model.root.rotation.y = state.yaw;
+      state.alignToTerrain(unlockedPassages);
+
+      // Suspension bounce & wheel articulation
+      model.body.position.y = Math.sin(state.speed * 0.4) * Math.min(0.05, Math.abs(state.speed) * 0.002);
+      for (const wp of model.wheelPivots) wp.rotation.y = state.steer * 0.45;
+      for (const w of model.wheels) w.rotation.x += state.speed * dt * 1.45;
     },
   };
 
-  state.setPose(state.pos.x, state.pos.z, state.yaw);
   return state;
 }

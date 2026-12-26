@@ -1,4 +1,4 @@
-// SUNRIDGE TRAIL: The Beacon Valley — entry hand-in for best-open-world-game-20261224-0000 (Node 22).
+// SUNRIDGE TRAIL · The Sunwake Crossing — entry hand-in for best-open-world-game-20261224-0000 (Node 22).
 // Copies static Three.js game/ and screenshots/ to /output and generates /output/dossier.json.
 //
 // Serve locally with `node serve.ts --port 8080`, then open http://localhost:8080.

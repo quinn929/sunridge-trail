@@ -1,214 +1,211 @@
-import { LANDMARKS, PLAYER_PHYSICS, ROVER_PHYSICS } from './config.js';
+import { LANDMARKS, getLandmarkTargetPos } from './config.js';
 
-export function createHud(quests, worldMap) {
+export function createHud() {
   const el = {
-    compassCanvas: document.getElementById('compass-canvas'),
-    compassSub: document.getElementById('compass-sub'),
-    questTitle: document.getElementById('quest-title'),
-    questDesc: document.getElementById('quest-desc'),
+    titleOverlay: document.getElementById('title-overlay'),
+    mapOverlay: document.getElementById('map-overlay'),
+    finaleOverlay: document.getElementById('finale-overlay'),
+    hudRoot: document.getElementById('hud-root'),
+    objName: document.getElementById('obj-name'),
+    objDist: document.getElementById('obj-dist'),
     statBeacons: document.getElementById('stat-beacons'),
     statLandmarks: document.getElementById('stat-landmarks'),
     statRelics: document.getElementById('stat-relics'),
+    routePill: document.getElementById('route-pill'),
+    compassTape: document.getElementById('compass-tape'),
     modeLabel: document.getElementById('mode-label'),
     speedVal: document.getElementById('speed-val'),
-    barFill: document.getElementById('bar-fill'),
+    energyLabel: document.getElementById('energy-label'),
+    energyVal: document.getElementById('energy-val'),
+    energyFill: document.getElementById('energy-fill'),
+    promptBar: document.getElementById('prompt-bar'),
+    toast: document.getElementById('toast'),
+    toastTitle: document.getElementById('toast-title'),
+    toastSub: document.getElementById('toast-sub'),
     controlsHint: document.getElementById('controls-hint'),
-    minimapCanvas: document.getElementById('minimap-canvas'),
-    interactPrompt: document.getElementById('interact-prompt'),
-    banner: document.getElementById('banner'),
-    bannerKicker: document.getElementById('banner-kicker'),
-    bannerTitle: document.getElementById('banner-title'),
-    bannerSub: document.getElementById('banner-sub'),
-    mapOverlay: document.getElementById('map-overlay'),
-    worldmapCanvas: document.getElementById('worldmap-canvas'),
-    journalList: document.getElementById('journal-list'),
-    journalSummary: document.getElementById('journal-summary'),
-    titleOverlay: document.getElementById('title-overlay'),
-    startBtn: document.getElementById('start-btn'),
-    status: document.getElementById('status'),
-    hudRoot: document.getElementById('hud'),
+    mapBeacons: document.getElementById('map-beacons'),
+    mapRelics: document.getElementById('map-relics'),
+    mapUnlock: document.getElementById('map-unlock'),
+    routeCardBridge: document.getElementById('route-card-bridge'),
+    routeCardFord: document.getElementById('route-card-ford'),
+    routeBridgeMeta: document.getElementById('route-bridge-meta'),
+    routeFordMeta: document.getElementById('route-ford-meta'),
+    finaleStats: document.getElementById('finale-stats'),
+    mapLandmarkList: document.getElementById('map-landmark-list'),
   };
 
-  let showHints = true;
+  let lastCompassKey = '';
+  let lastLandmarkListKey = '';
 
-  function renderCompass(px, pz, camYaw) {
-    const ctx = el.compassCanvas.getContext('2d');
-    const w = el.compassCanvas.width;
-    const h = el.compassCanvas.height;
-    ctx.clearRect(0, 0, w, h);
-
-    // Three.js camera looks along +sin(yaw), +cos(yaw)
-    // Heading angle clockwise from North (-Z): atan2(sin(yaw), -cos(yaw))
-    const heading = Math.atan2(Math.sin(camYaw), -Math.cos(camYaw));
-    const fovRad = Math.PI * 0.95;
-
-    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(10, h - 8);
-    ctx.lineTo(w - 10, h - 8);
-    ctx.stroke();
-
+  function buildCompass(yaw, playerPos, quests) {
+    const items = [];
     const cardinals = [
-      ['N', 0],
-      ['NE', Math.PI * 0.25],
-      ['E', Math.PI * 0.5],
-      ['SE', Math.PI * 0.75],
-      ['S', Math.PI],
-      ['SW', -Math.PI * 0.75],
-      ['W', -Math.PI * 0.5],
-      ['NW', -Math.PI * 0.25],
+      { label: 'N', x: playerPos.x, z: playerPos.z - 200, color: '#fff3d4' },
+      { label: 'E', x: playerPos.x + 200, z: playerPos.z, color: '#fff3d4' },
+      { label: 'S', x: playerPos.x, z: playerPos.z + 200, color: '#fff3d4' },
+      { label: 'W', x: playerPos.x - 200, z: playerPos.z, color: '#fff3d4' },
     ];
-
-    ctx.font = '700 10px sans-serif';
-    ctx.textAlign = 'center';
-    for (const [label, ang] of cardinals) {
-      let diff = ang - heading;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      if (Math.abs(diff) > fovRad * 0.5) continue;
-      const x = w * 0.5 + (diff / (fovRad * 0.5)) * (w * 0.45);
-      ctx.fillStyle = label === 'N' ? '#f4c672' : '#cbbba0';
-      ctx.fillText(label, x, 12);
+    for (const c of cardinals) {
+      const ang = Math.atan2(c.x - playerPos.x, c.z - playerPos.z);
+      items.push({ label: c.label, ang, color: c.color, isTarget: false });
     }
-
-    // Landmark pins on compass
     for (const lm of LANDMARKS) {
-      const ang = Math.atan2(lm.x - px, -(lm.z - pz));
-      let diff = ang - heading;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      if (Math.abs(diff) > fovRad * 0.5) continue;
-      const x = w * 0.5 + (diff / (fovRad * 0.5)) * (w * 0.45);
+      if (!lm.hasBeacon) continue;
+      // Compass bearing points strictly to interactive Beacon pedestal!
+      const tgt = getLandmarkTargetPos(lm);
+      const ang = Math.atan2(tgt.x - playerPos.x, tgt.z - playerPos.z);
       const isTarget = lm.id === quests.activeTargetId;
-      const isLit = quests.litBeacons.has(lm.id);
-      ctx.fillStyle = isTarget ? '#4ee8d8' : isLit ? '#f4c672' : '#e6dac5';
-      ctx.beginPath();
-      ctx.arc(x, h - 8, isTarget ? 4.5 : 3.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Center tick
-    ctx.fillStyle = '#f4c672';
-    ctx.fillRect(w * 0.5 - 1, h - 13, 2, 10);
-
-    const target = quests.getTargetLandmark();
-    const dist = Math.round(Math.hypot(target.x - px, target.z - pz));
-    const bearDeg = Math.round(((Math.atan2(target.x - px, -(target.z - pz)) * 180) / Math.PI + 360) % 360);
-    const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-    const dirLabel = dirs[Math.round(bearDeg / 45) % 8];
-    el.compassSub.textContent = `${target.name.toUpperCase()} · ${dist}M ${dirLabel}`;
-  }
-
-  function refreshJournal(px, pz) {
-    el.journalList.innerHTML = '';
-    for (const lm of LANDMARKS) {
-      const dist = Math.round(Math.hypot(lm.x - px, lm.z - pz));
-      const isTarget = lm.id === quests.activeTargetId;
-      const isLit = quests.litBeacons.has(lm.id);
-      const isDisc = quests.discovered.has(lm.id);
-
-      const row = document.createElement('div');
-      row.className = `landmark-row${isTarget ? ' active' : ''}`;
-      row.innerHTML = `
-        <div>
-          <div class="landmark-name">${lm.name}</div>
-          <div class="landmark-meta">${lm.kind} · ${dist}m</div>
-        </div>
-        <span class="tag ${isLit ? 'tag-lit' : 'tag-open'}">${
-          lm.hasBeacon ? (isLit ? 'LIT' : 'BEACON') : isDisc ? 'BASE' : 'UNSEEN'
-        }</span>
-      `;
-      row.addEventListener('click', () => {
-        quests.setActiveTarget(lm.id);
-        quests.computeRoute(px, pz, lm.id);
+      const lit = quests.beaconsLit.has(lm.id);
+      items.push({
+        label: isTarget ? `◆ ${lm.shortName.slice(0, 4).toUpperCase()}` : lit ? '★' : '●',
+        ang,
+        color: lit ? '#ffd564' : isTarget ? '#ff8b52' : lm.color,
+        isTarget,
       });
-      el.journalList.appendChild(row);
     }
 
-    el.journalSummary.innerHTML = `
-      <span class="stat-pill">BEACONS <b>${quests.litBeacons.size}/5</b></span>
-      <span class="stat-pill">LANDMARKS <b>${quests.discovered.size}/6</b></span>
-      <span class="stat-pill">RELICS <b>${quests.relicCount}/8</b></span>
-    `;
+    const html = items
+      .map((it) => {
+        let diff = yaw - it.ang;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        if (Math.abs(diff) > 1.15) return '';
+        const pct = 50 + (diff / 1.15) * 48;
+        const cls = it.isTarget ? 'c-tick c-target' : 'c-tick';
+        return `<span class="${cls}" style="left:${pct.toFixed(1)}%;color:${it.color}">${it.label}</span>`;
+      })
+      .join('');
+
+    if (html !== lastCompassKey) {
+      el.compassTape.innerHTML = html;
+      lastCompassKey = html;
+    }
   }
 
   return {
-    el,
-    toggleHints() {
-      showHints = !showHints;
-      el.controlsHint.style.display = showHints ? 'block' : 'none';
+    setMapOpen(open) {
+      el.mapOverlay.style.display = open ? 'flex' : 'none';
     },
-    setTitleVisible(visible) {
-      el.titleOverlay.style.display = visible ? 'flex' : 'none';
-      el.hudRoot.style.display = visible ? 'none' : 'block';
-    },
-    setMapVisible(visible) {
-      el.mapOverlay.style.display = visible ? 'flex' : 'none';
-    },
-    announce(msg) {
-      el.status.textContent = msg;
-    },
-    update(px, pz, pyaw, camYaw, onFoot, speedMeters, stamina, boost, roverPos, nearRover, nearBeacon, mapOpen) {
-      renderCompass(px, pz, camYaw);
 
-      const target = quests.getTargetLandmark();
-      const targetDist = Math.round(Math.hypot(target.x - px, target.z - pz));
-      if (quests.litBeacons.size >= 5) {
-        el.questTitle.textContent = 'All 5 Beacons Restored!';
-        el.questDesc.textContent = 'Explore Beacon Valley freely or collect remaining relics.';
-      } else {
-        el.questTitle.textContent = `Relight ${target.name}`;
-        el.questDesc.textContent = `Road ${quests.roadMeters}m (Rover) · Shortcut ${quests.shortcutMeters}m (Foot)`;
+    setTitleOpen(open) {
+      el.titleOverlay.style.display = open ? 'flex' : 'none';
+      el.hudRoot.style.display = open ? 'none' : 'block';
+    },
+
+    setHintsVisible(visible) {
+      el.controlsHint.style.display = visible ? 'flex' : 'none';
+    },
+
+    setFinaleVisible(visible, quests) {
+      el.finaleOverlay.style.display = visible ? 'flex' : 'none';
+      if (visible && quests) {
+        const capPct = quests.getCapacityBonusPct();
+        el.finaleStats.textContent = `5/5 Beacons Relit · ${quests.discovered.size}/6 Landmarks · ${quests.relicsCollected.size}/8 Relics (+${capPct}% Capacity)`;
       }
+    },
 
-      el.statBeacons.textContent = `${quests.litBeacons.size}/5`;
+    bindRouteButtons(onSelectRoute, onSelectLandmark) {
+      el.routeCardBridge.addEventListener('click', () => onSelectRoute('bridge'));
+      el.routeCardFord.addEventListener('click', () => onSelectRoute('ford'));
+      el.routePill.addEventListener('click', () => onSelectRoute(null));
+      el.mapLandmarkList.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-lm]');
+        if (btn && onSelectLandmark) onSelectLandmark(btn.dataset.lm);
+      });
+    },
+
+    update(state) {
+      const {
+        playerPos,
+        cameraYaw,
+        inRover,
+        speedKmh,
+        stamina,
+        maxStamina,
+        boost,
+        maxBoost,
+        windBoostActive,
+        quests,
+        route,
+        promptText,
+        hidePromptForCover,
+        mapOpen,
+      } = state;
+
+      // Distance strictly measured to the active interactive target coordinate (beacon pedestal!).
+      const targetPos = quests.getActiveTargetPos();
+      const targetDist = Math.round(Math.hypot(targetPos.x - playerPos.x, targetPos.z - playerPos.z));
+      const isArrived = Boolean(route?.arrived || targetDist <= 6);
+
+      el.objName.textContent = route?.targetName || 'Sunspire Aqueduct';
+      el.objDist.textContent = isArrived ? 'ARRIVED' : `${targetDist}m`;
+      el.statBeacons.textContent = `${quests.beaconsLit.size}/5`;
       el.statLandmarks.textContent = `${quests.discovered.size}/6`;
-      el.statRelics.textContent = `${quests.relicCount}/8 (+${quests.relicCount * 12}%)`;
+      const capPct = quests.getCapacityBonusPct();
+      el.statRelics.textContent = capPct > 0 ? `${quests.relicsCollected.size}/8 (+${capPct}%)` : `${quests.relicsCollected.size}/8`;
 
-      const kmh = Math.round(Math.abs(speedMeters) * 1.85);
-      el.modeLabel.textContent = onFoot ? 'ON FOOT' : 'SOLAR ROVER';
-      el.modeLabel.style.color = onFoot ? '#49d1c5' : '#f4c672';
-      el.speedVal.textContent = String(kmh);
-      const pct = onFoot
-        ? (stamina / PLAYER_PHYSICS.maxStamina) * 100
-        : (boost / ROVER_PHYSICS.maxBoost) * 100;
-      el.barFill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+      if (route) {
+        const isFord = route.activeMode === 'ford';
+        el.routePill.textContent = isArrived
+          ? `[C] ${isFord ? 'FORD' : 'BRIDGE'} · ARRIVED`
+          : isFord
+            ? `[C] FORD · ${route.ford.meters}m`
+            : `[C] BRIDGE · ${route.bridge.meters}m`;
+        el.routePill.className = isFord ? 'route-pill route-ford' : 'route-pill route-bridge';
+      }
 
-      if (nearBeacon) {
-        el.interactPrompt.textContent = '[F] RELIGHT ANCIENT BEACON';
-        el.interactPrompt.style.display = 'block';
-      } else if (onFoot && nearRover) {
-        el.interactPrompt.textContent = '[E] DRIVE SOLAR ROVER';
-        el.interactPrompt.style.display = 'block';
-      } else if (!onFoot) {
-        el.interactPrompt.textContent = '[E] STEP OUT ON FOOT · [SHIFT] BOOST';
-        el.interactPrompt.style.display = showHints ? 'block' : 'none';
-        el.interactPrompt.style.background = 'rgba(20, 24, 30, 0.72)';
-        el.interactPrompt.style.color = '#cbbba0';
+      buildCompass(cameraYaw, playerPos, quests);
+
+      el.modeLabel.textContent = inRover ? 'SOLAR ROVER' : 'ON FOOT';
+      el.speedVal.textContent = `${Math.round(speedKmh)} km/h`;
+
+      const curE = Math.round(inRover ? boost : stamina);
+      const maxE = Math.round(inRover ? maxBoost : maxStamina);
+      const pct = maxE > 0 ? Math.max(0, Math.min(100, (curE / maxE) * 100)) : 0;
+      el.energyLabel.textContent = windBoostActive ? 'WIND SURGE' : inRover ? 'SOLAR BOOST' : 'STAMINA';
+      el.energyVal.textContent = capPct > 0 ? `${curE}/${maxE} (+${capPct}%)` : `${curE}/${maxE}`;
+      el.energyFill.style.width = `${pct.toFixed(1)}%`;
+      el.energyFill.className = windBoostActive ? 'energy-fill energy-wind' : inRover ? 'energy-fill energy-solar' : 'energy-fill energy-stamina';
+
+      // Non-overlapping contextual prompt placed cleanly near top center below compass.
+      if (promptText && !hidePromptForCover && !mapOpen) {
+        el.promptBar.textContent = promptText;
+        el.promptBar.style.display = 'inline-flex';
       } else {
-        el.interactPrompt.style.display = 'none';
+        el.promptBar.style.display = 'none';
       }
 
-      if (nearBeacon || (onFoot && nearRover)) {
-        el.interactPrompt.style.background = 'rgba(244, 198, 114, 0.96)';
-        el.interactPrompt.style.color = '#161a20';
-      }
-
-      if (quests.bannerTimer > 0) {
-        el.bannerKicker.textContent = quests.bannerKicker;
-        el.bannerTitle.textContent = quests.bannerTitle;
-        el.bannerSub.textContent = quests.bannerSub;
-        el.banner.style.display = 'block';
+      if (quests.toast && !mapOpen) {
+        el.toastTitle.textContent = quests.toast.title;
+        el.toastSub.textContent = quests.toast.subtitle;
+        el.toast.style.display = 'flex';
       } else {
-        el.banner.style.display = 'none';
+        el.toast.style.display = 'none';
       }
 
-      worldMap.renderMinimap(el.minimapCanvas, px, pz, pyaw, roverPos);
+      if (mapOpen && route) {
+        el.mapBeacons.textContent = `${quests.beaconsLit.size}/5`;
+        el.mapRelics.textContent = capPct > 0 ? `${quests.relicsCollected.size}/8 (+${capPct}%)` : `${quests.relicsCollected.size}/8`;
+        const unlockBits = [];
+        if (quests.unlockedPassages.fordPylons) unlockBits.push('Ford Causeway Lit');
+        if (quests.unlockedPassages.windSail) unlockBits.push('Wind-Sail Sky-Bridge Open');
+        el.mapUnlock.textContent = unlockBits.length > 0 ? unlockBits.join(' · ') : 'Light beacons to unlock crossings';
 
-      if (mapOpen) {
-        worldMap.renderWorldMap(el.worldmapCanvas, px, pz, pyaw, roverPos);
-        refreshJournal(px, pz);
+        el.routeCardBridge.classList.toggle('active', route.activeMode === 'bridge');
+        el.routeCardFord.classList.toggle('active', route.activeMode === 'ford');
+        el.routeBridgeMeta.textContent = route.bridge.arrived ? '0m · Arrived at beacon' : `${route.bridge.meters}m · ${route.bridge.rewardHint}`;
+        el.routeFordMeta.textContent = route.ford.arrived ? '0m · Arrived at beacon' : `${route.ford.meters}m · ${route.ford.rewardHint}`;
+
+        const listKey = `${quests.activeTargetId}|${Array.from(quests.beaconsLit).sort().join(',')}|${Array.from(quests.discovered).sort().join(',')}`;
+        if (listKey !== lastLandmarkListKey) {
+          lastLandmarkListKey = listKey;
+          el.mapLandmarkList.innerHTML = LANDMARKS.map((lm) => {
+            const lit = quests.beaconsLit.has(lm.id);
+            const isT = lm.id === quests.activeTargetId;
+            const badge = !lm.hasBeacon ? 'START' : lit ? 'LIT' : 'BEACON';
+            return `<button class="lm-chip ${isT ? 'lm-active' : ''} ${lit ? 'lm-lit' : ''}" data-lm="${lm.id}"><span>${lm.shortName}</span><b>${badge}</b></button>`;
+          }).join('');
+        }
       }
     },
   };
